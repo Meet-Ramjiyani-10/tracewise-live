@@ -1,0 +1,7 @@
+networkx==3.6.1
+numpy==2.3.0
+pandas==2.3.0
+pytest==9.2.0
+scikit-learn==1.8.0
+streamlit==1.68.0
+xgboost==3.4.1
