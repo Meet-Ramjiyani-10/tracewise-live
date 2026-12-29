@@ -76,7 +76,7 @@ Source of funds uses actual ledger rows. For each selected strictly ordered path
 
 
 commands to start 
-git clone -b codex/investigator-upgrade https://github.com/Meet-Ramjiyani-10/tracewise-live.git
-cd tracewise-live
-pip install -r requirements.txt
-python -m uvicorn server:app --reload
+-git clone -b codex/investigator-upgrade https://github.com/Meet-Ramjiyani-10/tracewise-live.git
+-cd tracewise-live
+-pip install -r requirements.txt
+-python -m uvicorn server:app --reload
