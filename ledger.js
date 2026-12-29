@@ -1,9 +1,9 @@
 /* Closed, single-currency ledger. Balances are INR immediately before the
  * first row. Callers must pass the FULL ledger, not the filtered case view.
  * A missing row that never appears in the input cannot be inferred here.
- * This traces seed value in one return payment across ALL feasible routes,
+ * This traces seed value in one selected payment across ALL feasible routes,
  * not the exact route taken, the identity of funds, or criminal intent. */
-function trace(rows, edges, balances) {
+function trace(rows, edges, balances, openPath=false) {
   const stop = (status, reason, missing = []) =>
     ({status, reason, missing, min: null, max: null});
   const invalid = why => stop('invalid', why);
@@ -15,7 +15,7 @@ function trace(rows, edges, balances) {
   };
   const name = v => typeof v === 'string' && v.trim().length > 0;
   if (!Array.isArray(rows) || !Array.isArray(edges) || edges.length < 2)
-    return invalid('Select a cycle with a seed payment and a return payment.');
+    return invalid('Select an initial payment and a subsequent payment.');
   const byId = new Map();
   for (const r of rows) {
     if (!r || !name(r.id) || !name(r.from) || !name(r.to) ||
@@ -29,10 +29,10 @@ function trace(rows, edges, balances) {
     if (!original || ['time','from','to','amount'].some(k => original[k] !== e[k]))
       return invalid('The case does not match this ledger. Refresh the selected transfers.');
     if (i && (edges[i-1].to !== e.from || edges[i-1].time >= e.time))
-      return invalid('A return path needs connected transfers in strictly increasing time order.');
+      return invalid('A payment path needs connected transfers in strictly increasing time order.');
   }
   const seed = edges[0], target = edges[edges.length-1];
-  if (seed.from !== target.to) return invalid('The last payment must return to the seed sender.');
+  if (!openPath && seed.from !== target.to) return invalid('The last payment must return to the seed sender.');
   const history = rows.filter(r => r.time <= target.time).sort((a,b) => a.time-b.time);
   // A payment to an unrelated account can absorb seed funds without its
   // recipient balance being known. Only model accounts reachable from the

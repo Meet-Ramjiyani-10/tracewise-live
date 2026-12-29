@@ -1,0 +1,117 @@
+{
+  "source": "IBM HI-Small synthetic, Kaggle ealtman2019",
+  "sha256": "b19d39f515523373f991b689c07e11e7b0b95c17a2c27a87d91584ae16c5b040",
+  "full_rows": 5078345,
+  "full_positive_transactions": 5177,
+  "eligible": 169763,
+  "positive_transactions": 166,
+  "senders": 11557,
+  "tp": 0,
+  "fp": 113,
+  "fn": 140,
+  "tn": 11304,
+  "precision": 0.0,
+  "recall": 0.0,
+  "false_positive_rate": 0.00989752124025576,
+  "seconds": 55.88,
+  "daily": [
+    {
+      "day": "2022-09-01",
+      "rows": 23708,
+      "positive_transactions": 8,
+      "inference_ms": 6135.2,
+      "truncated": true
+    },
+    {
+      "day": "2022-09-02",
+      "rows": 27586,
+      "positive_transactions": 10,
+      "inference_ms": 6536.7,
+      "truncated": false
+    },
+    {
+      "day": "2022-09-03",
+      "rows": 7594,
+      "positive_transactions": 14,
+      "inference_ms": 1867.7,
+      "truncated": false
+    },
+    {
+      "day": "2022-09-04",
+      "rows": 7629,
+      "positive_transactions": 17,
+      "inference_ms": 1900.8,
+      "truncated": false
+    },
+    {
+      "day": "2022-09-05",
+      "rows": 17827,
+      "positive_transactions": 26,
+      "inference_ms": 3900.7,
+      "truncated": false
+    },
+    {
+      "day": "2022-09-06",
+      "rows": 17917,
+      "positive_transactions": 21,
+      "inference_ms": 4047.1,
+      "truncated": false
+    },
+    {
+      "day": "2022-09-07",
+      "rows": 17994,
+      "positive_transactions": 17,
+      "inference_ms": 4464.7,
+      "truncated": false
+    },
+    {
+      "day": "2022-09-08",
+      "rows": 17735,
+      "positive_transactions": 14,
+      "inference_ms": 5843.0,
+      "truncated": false
+    },
+    {
+      "day": "2022-09-09",
+      "rows": 24266,
+      "positive_transactions": 12,
+      "inference_ms": 8993.5,
+      "truncated": false
+    },
+    {
+      "day": "2022-09-10",
+      "rows": 7486,
+      "positive_transactions": 8,
+      "inference_ms": 2072.4,
+      "truncated": false
+    },
+    {
+      "day": "2022-09-11",
+      "rows": 11,
+      "positive_transactions": 10,
+      "inference_ms": 68.6,
+      "truncated": false
+    },
+    {
+      "day": "2022-09-12",
+      "rows": 3,
+      "positive_transactions": 3,
+      "inference_ms": 78.3,
+      "truncated": false
+    },
+    {
+      "day": "2022-09-13",
+      "rows": 5,
+      "positive_transactions": 4,
+      "inference_ms": 81.1,
+      "truncated": false
+    },
+    {
+      "day": "2022-09-15",
+      "rows": 2,
+      "positive_transactions": 2,
+      "inference_ms": 68.5,
+      "truncated": false
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "rows": 5078345,
+  "pairs": 1015736,
+  "nodes": 515088,
+  "edge_seconds": 1.301,
+  "seconds": 1.935,
+  "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "duckdb": "2.0.1",
+  "prior": [
+    0,
+    1,
+    15,
+    35
+  ],
+  "45": {
+    "positive": 140,
+    "tp": 0,
+    "fp": 113,
+    "peak": 26.497,
+    "cycle": 0,
+    "rapid": 1,
+    "chains": 2
+  },
+  "90": {
+    "positive": 140,
+    "tp": 0,
+    "fp": 159,
+    "peak": 26.497,
+    "cycle": 0,
+    "rapid": 1,
+    "chains": 2
+  }
+}

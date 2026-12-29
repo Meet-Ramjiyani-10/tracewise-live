@@ -1,0 +1,12 @@
+__pycache__/
+.pytest_cache/
+.venv/
+*.png
+*.jpg
+Tracewise.html
+data/
+baseline.json
+node_modules/
+.env*
+*.log
+*.pdf
