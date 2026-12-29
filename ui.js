@@ -1,4 +1,5 @@
-const $=id=>document.getElementById(id),A=db.accounts,E=db.events,all=Object.values(A).sort((a,b)=>b.score-a.score),alerts=all.filter(a=>a.alert),usd=x=>'₹'+x.toLocaleString('en-IN',{minimumFractionDigits:Number.isInteger(x)?0:2,maximumFractionDigits:2}),pct=x=>(100*x).toFixed(1)+'%',num=x=>x.toLocaleString('en-IN'),fmt=t=>'Day '+(1+Math.floor(t/1440))+' · '+String(Math.floor(t/60)%24).padStart(2,0)+':'+String(t%60).padStart(2,0),round=x=>Number(x.toFixed(2)),esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let $=id=>document.getElementById(id),A=db.accounts,E=db.events,all=Object.values(A).sort((a,b)=>b.score-a.score),alerts=all.filter(a=>a.alert),usd=x=>'₹'+x.toLocaleString('en-IN',{minimumFractionDigits:Number.isInteger(x)?0:2,maximumFractionDigits:2}),pct=x=>(100*x).toFixed(1)+'%',num=x=>x.toLocaleString('en-IN'),fmt=t=>'Day '+(1+Math.floor(t/1440))+' · '+String(Math.floor(t/60)%24).padStart(2,0)+':'+String(t%60).padStart(2,0),round=x=>Number(x.toFixed(2)),esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let unspent=residuals(E).remaining
 let page='Queue',cur=db.custom?all[0]:A.A2333,step=0,mode='Trail',timer,idx=-1,notes={},bounds=4000,show=40,filter=['',db.custom?'All accounts':'Review','','',0],current=[],linkset=[],last=''
 const tags=a=>a.tags.join(' / ')||'Activity change',tag=(s,c='')=>'<span class="tag '+c+'">'+s+'</span>',btn=(t,fn,c='')=>'<button class="'+c+'" onclick="'+fn+'">'+t+'</button>',kv=(k,v)=>'<div class=kv><span>'+k+'</span><strong>'+v+'</strong></div>',stats=items=>'<div class="panel stats gap">'+items.map(([a,b,c])=>'<div><div class=over>'+a+'</div><div class=big>'+b+'</div><small>'+c+'</small></div>').join('')+'</div>',title=(t,d,act='')=>'<div class=between><div><h1>'+t+'</h1><div class=muted>'+d+'</div></div><div class=row>'+act+'</div></div>',table=(hs,rows)=>'<table><thead><tr>'+hs.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>',tr=(cells,id)=>'<tr '+(id?'tabindex=0 data-id="'+id+'"':'')+'>'+cells.map(x=>'<td>'+x+'</td>').join('')+'</tr>',opts=(list,val)=>list.map(x=>'<option '+(x==val?'selected':'')+'>'+x+'</option>').join('')
 function download(name,body,type='text/plain'){const el=document.createElement('a');el.href=URL.createObjectURL(new Blob([body],{type}));el.download=name;el.click();setTimeout(()=>URL.revokeObjectURL(el.href),2000)}
@@ -6,26 +7,27 @@ function reason(a){
  let f=a.f
  if(a.split)return a.split.n+' routes converge at '+a.split.dest
  if(f.cycle)return f.cycle+' transfers form a loop in '+(E[a.path.at(-1)][3]-E[a.path[0]][3])+' min'
- if(f.fanOut>=3)return 'Paid '+f.fanOut+' recipients within the search window'
- if(f.fanIn>=3)return 'Received from '+f.fanIn+' senders within the window'
+ if(f.fanOut>=(db.fan??3))return 'Paid '+f.fanOut+' recipients within the search window'
+ if(f.fanIn>=(db.fan??3))return 'Received from '+f.fanIn+' senders within the window'
  if(f.hops>=3)return 'Linked to a '+f.hops+'-step payment chain'
  if(a.tags.includes('Rapid'))return 'Similar amount sent within ten minutes'
  return 'Latest transfer '+round(f.deviation)+'× prior median'
 }
 function queue(){
- return title('Review queue','Account-level screening  /  '+(db.custom?'Imported ledger':'Held-out period · Days 43–60'),btn('Clear filters','reset()')+btn('Open highest score →','openTop()','primary'))+
- stats([['Accounts',num(all.length),num(E.length)+' transfers'],['Above threshold',alerts.length,'Cutoff '+db.threshold.toFixed(2)+' / 100'],['Communities',db.communities.length,'Louvain partition'],['Shared devices',new Set(all.filter(a=>a.peers.length).flatMap(a=>a.devices)).size,'Context only · verify ownership']])+
- '<section class="panel gap"><div class="row filter"><input placeholder="Search account ID" aria-label="Search" value="'+esc(filter[0])+'" oninput="filter[0]=this.value;refreshRows()">'+[['Review','All accounts','Below cutoff'],['Any pattern','Circular flow','Split and merge','Chain','Rapid','Fan-in','Fan-out'],['All groups',...db.communities.map((_,i)=>'C'+i)]].map((ar,i)=>'<select onchange="filter['+(i+1)+']=this.value;refreshRows()">'+opts(ar,filter[i+1])+'</select>').join('')+'<label>Min score <input style="width:80px" type=number min=0 max=100 value="'+filter[4]+'" oninput="filter[4]=+this.value;refreshRows()"></label><span class=muted id=counter></span></div><div class=scroll id=rows></div></section>'
+ return title('Review queue','Account-level screening  /  '+(db.custom?'Imported ledger':'Held-out period · Days 43–60'),btn('Clear filters','reset()')+btn('Open first match →','openTop()','primary'))+
+ stats([['Accounts',num(all.length),num(E.length)+' transfers'],['Above threshold',alerts.length,'Cutoff '+db.threshold.toFixed(2)+' / 100'],['Communities',db.communities.length,'Louvain groups accounts that trade more with each other'],['Shared devices',new Set(all.filter(a=>a.peers.length).flatMap(a=>a.devices)).size,'Context only · verify ownership']])+
+ focusStrip()+'<section class="panel gap"><div class="row filter"><input placeholder="Search account ID" aria-label="Search" value="'+esc(filter[0])+'" oninput="filter[0]=this.value;refreshRows()">'+[['Review','All accounts','Below cutoff'],['Any pattern','Circular flow','Split and merge','Chain','Rapid','Fan-in','Fan-out'],['All groups',...db.communities.map((_,i)=>'C'+i)]].map((ar,i)=>'<select onchange="filter['+(i+1)+']=this.value;refreshRows()">'+opts(ar,filter[i+1])+'</select>').join('')+'<label>Min score <input style="width:80px" type=number min=0 max=100 value="'+filter[4]+'" oninput="filter[4]=+this.value;refreshRows()"></label>'+deskSort()+'<span class=muted id=counter></span></div><div class=scroll id=rows></div></section>'
 }
-function reset(){filter=['',db.custom?'All accounts':'Review','','',0];show=40;go('Queue')}
+function reset(){sortDesk="risk";filter=['',db.custom?'All accounts':'Review','','',0];show=40;go('Queue')}
 let matches
 function refreshRows(){
  matches=all.filter(a=>a.id.toLowerCase().includes(filter[0].toLowerCase())&&(filter[1]=='All accounts'||a.alert==(filter[1]=='Review'))&&(!filter[2]||filter[2]=='Any pattern'||a.tags.includes(filter[2]))&&(!filter[3]||filter[3]=='All groups'||filter[3]=='C'+a.group)&&a.score>=filter[4])
+ if(sortDesk!=='risk') matches.sort((a,b)=>deskOrder(b)[sortDesk]-deskOrder(a)[sortDesk]||b.score-a.score)
  $('counter').textContent=matches.length+' results'
- $('rows').innerHTML=table(['Account','Risk / 100','Signal','Reason to inspect','Group','Status',''],matches.slice(0,show).map(a=>tr([a.id,'<b class="'+(a.alert?'red':'sea')+'">'+a.score.toFixed(1)+'</b><span class=track><i style="width:'+a.score+'%"></i></span>',badges(a),reason(a),'C'+a.group,tag(notes[a.id]?.status||(a.alert?'Review':'Below cutoff'),a.alert?'hot':''),'→'],a.id)))+(matches.length>show?btn('Show more','show+=40;refreshRows()'):'')
+ $('rows').innerHTML=table(['Account','Risk / 100','Signal','Reason to inspect','Incoming','FIFO left','Status',''],matches.slice(0,show).map(a=>tr([a.id,'<b class="'+(a.alert?'red':'sea')+'">'+a.score.toFixed(1)+'</b><span class=track><i style="width:'+a.score+'%"></i></span>',badges(a),reason(a),usd(deskOrder(a).in),usd(deskOrder(a).held),tag(notes[a.id]?.status||(a.alert?'Review':'Below cutoff'),a.alert?'hot':''),'→'],a.id)))+(matches.length>show?btn('Show more','show+=40;refreshRows()'):'')
 }
 function openTop(){if(matches.length)inspect(matches[0].id)}
-function inspect(id){cur=A[id];mode='Trail';go('Case')}
+function inspect(id){laneMode=true;cur=A[id];mode='Trail';go('Case')}
 function trail(a){
  if(a.path.length)return a.path;let ids=a.path.length?a.path:a.ids.slice(-5)
  if(a.tags.includes('Fan-out')&&!a.tags.includes('Circular flow')){
@@ -38,7 +40,7 @@ function trail(a){
  let extra=E.map((e,i)=>i).filter(i=>{let e=E[i];return e[3]>=start-12&&e[3]<=end+12&&(group.has(e[0])||group.has(e[1]))})
  return [...new Set([...ids,...extra.slice(0,12)])].sort((x,y)=>x-y).slice(0,22)
 }
-function graph(){if(mode=='Influence')return influence(cur);
+function graph(){if(mode==='Trail'&&laneMode)return laneChart();if(mode=='Influence')return influence(cur);
  let ids=current,shown=ids.slice(0,step),nodes=[...new Set(ids.flatMap(i=>E[i].slice(0,2)))],extra=[]
  if(mode=='Links'){
   let p=cur.devices[0],friends=p?all.filter(a=>a.devices.includes(p)).map(a=>a.id).slice(0,7):[]
@@ -53,7 +55,7 @@ function graph(){if(mode=='Influence')return influence(cur);
   nodes=[...new Set([cur.id,...cur.cross.slice(-3).flatMap(i=>E[i].slice(0,2)),...group.map(a=>a.id)])].slice(0,16)
   shown=E.map((_,i)=>i).filter(i=>nodes.includes(E[i][0])&&nodes.includes(E[i][1])).slice(-60)
  }
- let pos={},n=nodes.length,w=900,H=370
+ let pos=Object.create(null),n=nodes.length,w=900,H=370
  nodes.forEach((a,i)=>{let k=i*2*Math.PI/n-Math.PI/2;pos[a]=[450+340*Math.cos(k),186+129*Math.sin(k)]})
  if(n==4&&mode=='Trail')nodes.forEach((a,i)=>pos[a]=[[210,75],[690,75],[690,290],[210,290]][i])
  if(mode=='Links'){
@@ -75,9 +77,18 @@ function graph(){if(mode=='Influence')return influence(cur);
  return '<div class=graph><div class=legend><span><i style="background:#ff927d"></i>Review</span><span><i style="background:#63dfc2"></i>Below cutoff</span><span>'+(mode=='Links'?'Dashed lines show associations, not payments':mode=='Community'?nodes.filter(x=>A[x].group==cur.group).length+' / '+db.communities[cur.group][0]+' members · amber crosses groups · ≤60 links':'Amber crosses groups · width follows amount')+'</span></div>'+svg+'</svg></div>'
 }
 function replay(){if(timer){clearInterval(timer);timer=null;paint();return}step=0;timer=setInterval(()=>{step++;if(step>=current.length){clearInterval(timer);timer=null}paint()},1050);paint()}
+function refreshStep(){
+ clearInterval(timer);timer=null
+ $('plot').innerHTML=graph()
+ $('moment').textContent=step?fmt(E[current[step-1]][3]):'Start'
+ $('positions').innerHTML=step===current.length?balanceView():''
+}
 function paint(){
  $('plot').innerHTML=graph()
- $('rail').innerHTML=mode=='Trail'?'<div class="flex k">'+btn(timer?'Pause':'Restart','replay()')+'<input class=range type=range min=0 max="'+current.length+'" value="'+step+'" oninput="step=+this.value;$(\'plot\').innerHTML=graph();$(\'moment\').textContent=step?fmt(E[current[step-1]][3]):\'Start\'"><b id=moment>'+(step?fmt(E[current[step-1]][3]):'Start')+'</b></div>':''
+ $('positions').innerHTML=mode==='Trail'&&step===current.length?balanceView():''
+ const lane=document.querySelector('.laneBox')
+ if(lane&&timer)lane.scrollLeft=Math.max(0,step*140-lane.clientWidth+160)
+ $('rail').innerHTML=mode=='Trail'?'<div class="flex k">'+btn(timer?'Pause':'Restart','replay()')+'<input class=range type=range min=0 max="'+current.length+'" value="'+step+'" oninput="step=+this.value;refreshStep()"><b id=moment>'+(step?fmt(E[current[step-1]][3]):'Start')+'</b></div>':''
 }
 function side(a){
  let f=a.f
@@ -85,21 +96,31 @@ function side(a){
  kv('Incoming / outgoing',a.incoming+' / '+a.outgoing)+kv('Latest transfer',usd(a.latest))+kv('Earlier median',usd(a.median))+kv('Credit to debit · min',f.dwell===99999?'Unavailable':f.dwell+' min')+kv('Peak 10 min activity',f.velocity+' transfers')+kv('Neighbour signal',round(f.propagation)+' / 12')+
  '<div class="line gap"><h3>'+(a.alert?'Before escalation':'Why below cutoff?')+'</h3><p>'+(a.alert?'Check for refunds and known business relationships. Shared access alone is inconclusive.':'The combined signal stayed below the review threshold. '+(f.cycle?'A loop still merits context.':'No 3–6 step cycle was found within the window.'))+'</p>'+btn('Inspect model reasons','explain()','wide')+'</div></div>'
 }
-const names={volume:'Total activity',peak:'Largest transfer',age:'Observed span in minutes',velocity:'Peak 10 min activity',passThrough:'Fast onward ratio',dwell:'Shortest delay in minutes',deviation:'Latest vs prior median',partners:'Distinct counterparties',newPayees:'Unique payee ratio',devicePeers:'Peers with transfer context',sharedPayees:'Shared payees',density:'Community density',internal:'Internal activity share',deviceShare:'Device sharing rate',fanIn:'Incoming parties',fanOut:'Outgoing parties',cycle:'Longest short loop',hops:'Path length',propagation:'Neighbour signal'}
+const names={volume:'Total activity',peak:'Largest transfer',age:'Observed span in minutes',velocity:'Peak 10 min activity',passThrough:'Fast onward ratio',dwell:'Shortest delay in minutes',deviation:'Latest vs prior median',partners:'Distinct counterparties',newPayees:'Unique payee ratio',devicePeers:'Peers with transfer context',sharedPayees:'Shared payees',density:'Density · share of possible account pairs linked',internal:'Internal activity share',deviceShare:'Device sharing rate',fanIn:'Incoming parties',fanOut:'Outgoing parties',cycle:'Longest short loop',hops:'Path length',propagation:'Neighbour signal'}
 function modal(body){$('modal').innerHTML='<div class=between><h2>'+cur.id+' · Case file</h2>'+btn('Close',"$('modal').close()")+'</div>'+body;$('modal').showModal()}
 function explain(){modal('<p>TreeSHAP contributions to model log odds. Positive values raise the score. Associations cannot establish intent.</p>'+table(['Feature','Value','Effect'],cur.why.map(([k,v])=>tr([names[k],round(cur.f[k]),(v>0?'+':'')+v])))+'<p>'+reason(cur)+'. Check the underlying records before acting.</p>')}
 function setMode(m){mode=m;go('Case')}
 function caseview(){
- current=trail(cur);step=current.length
+ current=trail(cur);step=current.length;focusTx=current[0]
  let s=db.communities[cur.group]
- return title(cur.id+'  /  '+(cur.tags[0]||'Account review'),'Group C'+cur.group+'   ·   '+s[0]+' accounts   ·   '+pct(s[1])+' density   ·   '+pct(s[2])+' internal transfers   ·   '+pct(s[3])+' shared devices',btn('← Queue',"go('Queue')")+(mode=='Influence'?'':btn('GraphML','graphml()'))+btn('Trace funds','checkFunds()')+btn('Review & export','review()','primary'))+
- '<div class="panel k gap">'+badges(cur)+'　<b>'+cur.role+'</b> · '+cur.cross.length+' cross-group transfers<p>'+story(cur)+'</p></div><div class="grid gap"><div><div class=panel><div class="between k"><div class=row>'+['Trail','Links','Community','Influence'].map(m=>btn(({Trail:'Fund movement',Links:'Linked entities',Community:'Community',Influence:'Influence'})[m],"setMode('"+m+"')",mode==m?'primary':'')).join('')+'</div>'+(mode=='Trail'?btn('▶ Replay','replay()','primary'):'')+tag(mode=='Trail'?current.length+' transfers':mode=='Influence'?'Sensitivity':mode=='Links'?'Device / beneficiary':'C'+cur.group,'info')+'</div><div id=plot></div><div id=rail></div></div><div class="panel gap"><div class="between k"><h2>Transfer evidence</h2>'+btn('All activity','historyView()')+'</div><div class=scroll>'+ledger(current)+'</div></div></div>'+side(cur)+'</div>'
+ return title(cur.id+' · '+(cur.f.cycle?'Circular flow':cur.tags[0]||'Account review'),story(cur),btn('← Cases',"go('Cases')")+btn('GraphML','graphml()')+btn('Review & export','review()','primary'))+
+ '<div class="grid gap caseGrid"><div style="min-width:0"><div class=panel><div class="between k"><div class=row>'+['Trail','Links','Community','Influence'].map(m=>btn(({Trail:'Money Trail',Links:'Linked entities',Community:'Community',Influence:'Influence'})[m],"setMode('"+m+"')",mode==m?'primary':'')).join('')+'</div>'+(mode=='Trail'?btn(laneMode?'Network':'Lanes',"laneMode=!laneMode;this.textContent=laneMode?'Network':'Lanes';paint()")+btn('▶ Replay','replay()','primary'):'')+'</div><div id=plot></div><div id=rail></div></div>'+
+ '<div class="between gap">'+btn('How much could be the same money?','checkFunds()','primary')+badges(cur)+'</div><div id="positions"></div><div class="panel gap"><div class="between k"><h2>Transfer evidence</h2>'+btn('All activity','historyView()')+'</div><div class=scroll>'+ledger(current)+'</div></div></div>'+
+ '<aside class="panel pad"><div class=between><h2>'+cur.role+'</h2>'+tag(cur.alert?'Review':'Below cutoff',cur.alert?'hot':'')+'</div><b>'+cur.score.toFixed(1)+' / 100 · cutoff '+db.threshold.toFixed(2)+'</b>'+deskEvidence()+
+ '<div class="row gap">'+['Escalate','Need information','Dismiss'].map((t,i)=>btn(t,'decisionFor('+i+')',i?'':'primary')).join(' ')+'</div><details class=gap><summary>Account activity and model</summary>'+side(cur)+'</details>'+
+ '<div class="line gap"><h3>Group C'+cur.group+' · '+s[0]+' accounts</h3><p>Density '+pct(s[1])+' · share of possible account pairs that exchanged funds.</p><p>'+cur.cross.length+' cross-group transfers · payments linking this account to another group. Check the counterparties.</p><small>Louvain groups accounts by payment links. Group membership alone does not establish coordination.</small></div></aside></div>'
 }
+function decisionFor(i){review();$('decision').value=['Escalate','Request records','Close'][i];$('remarks').focus()}
+function states(status){return ['Investigate','Request records','Escalate','Close'].map(v=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+({'Request records':'Need information',Close:'Dismiss'}[v]||v)+'</option>').join('')}
 function ledger(ids){return table(['ID','Minute','From','To','Amount','Device','Beneficiary'],ids.map(i=>{let [a,b,v,t,d,h]=E[i];return tr([db.tx[i],fmt(t),a,b,usd(v),d,h])}))}
 function historyView(){modal('<div class=scroll>'+ledger(cur.ids)+'</div>')}
-function review(){let old=notes[cur.id]||{};modal('<p>'+summary()+'</p><select class=wide id=decision>'+opts(['Investigate','Request records','Escalate','Close'],old.status)+'</select><p>Analyst notes</p><textarea rows=4 id=remarks>'+esc(old.note||'')+'</textarea><p>'+btn('Save for session','save(false)')+' '+btn('Export case JSON','save(true)','primary')+'</p>')}
+function review(){let old=notes[cur.id]||{};modal('<p>'+summary()+'</p><select class=wide id=decision>'+states(old.status)+'</select><p>Analyst notes</p><textarea rows=4 id=remarks>'+esc(old.note||'')+'</textarea><p>'+btn('Save for session','save(false)')+' '+btn('Export case JSON','save(true)','primary')+'</p>'+saveButton())}
 function summary(){return story(cur)+' '+cur.id+' scored '+cur.score.toFixed(1)+' against a cutoff of '+db.threshold.toFixed(2)+'. '+reason(cur)+'. '+cur.peers.length+' linked device peers. Review original records. A score is not proof of wrongdoing.'}
-function save(out){notes[cur.id]={status:$('decision').value,note:$('remarks').value};if(out)download(cur.id+'.json',JSON.stringify({summary:summary(),account:cur,decision:notes[cur.id],source:db.custom?'Upload':'Synthetic',threshold:db.threshold,role:cur.role,signals:cur.tags,transferIDs:current.map(i=>db.tx[i]),transfers:current.map(i=>E[i])},null,2),'application/json');$('modal').close()}
+function save(out){
+ if(['Close','Escalate'].includes($('decision').value)&&!$('remarks').value.trim()){
+  $('remarks').setCustomValidity('Enter a review reason first.');$('remarks').reportValidity();$('remarks').oninput=()=>$('remarks').setCustomValidity('');return
+ }
+ notes[cur.id]={status:$('decision').value,note:$('remarks').value};if(out)download(cur.id+'.json',JSON.stringify({summary:summary(),evidence:explainSides(cur),fifo:{assumption:'Oldest observed credits first, stable file order, unobserved coverage of shortfalls. Estimate only.',seed:db.tx[focusTx],unforwarded:unspent[focusTx],positions:holding(focusTx)},account:cur,decision:notes[cur.id],excluded:db.change?.tx??null,source:db.custom?'Upload':'Synthetic',threshold:db.threshold,role:cur.role,signals:cur.tags,transferIDs:current.map(i=>db.tx[i]),transfers:current.map(i=>E[i])},null,2),'application/json');$('modal').close()}
 function graphml(){
  let nodes=[...new Set(linkset.flatMap(e=>e.slice(0,2)))],id=a=>'n'+nodes.indexOf(a)
  download(cur.id+'.graphml','<?xml version="1.0" encoding="UTF-8"?><graphml xmlns="http://graphml.graphdrawing.org/xmlns"><key id="name" for="node" attr.name="name" attr.type="string"/><key id="inr" for="edge" attr.name="INR" attr.type="double"/><key id="time" for="edge" attr.name="minute" attr.type="int"/><graph edgedefault="directed">'+nodes.map(a=>'<node id="'+id(a)+'"><data key="name">'+a+'</data></node>').join('')+linkset.map(([a,b,v,t])=>'<edge source="'+id(a)+'" target="'+id(b)+'">'+(v?'<data key="inr">'+v+'</data><data key="time">'+t+'</data>':'')+'</edge>').join('')+'</graph></graphml>','application/xml')
@@ -107,7 +128,7 @@ function graphml(){
 function metricsPage(){
  let models=Object.entries(metrics.models),m=models[1][1],b=models[0][1]
  return title('Model validation','Synthetic benchmark only  /  Train days 1–24  ·  Validate 25–42  ·  Test 43–60  /  Separate account cohorts',btn('Download metrics',"download('metrics.json',JSON.stringify(metrics),'application/json')"))+
- evaluation()+stats([['Precision',pct(m.precision),m.tp+' correct alerts'],['Recall',pct(m.recall),m.fn+' planted accounts missed'],['False-alert rate',pct(m.far),m.fp+' of '+(m.tn+m.fp)+' legitimate accounts'],['PR area',m.auc.toFixed(3),'Trapezoidal integration']])+
+ evaluation()+ibmPanel()+proofView()+stats([['Precision',pct(m.precision),m.tp+' correct alerts'],['Recall',pct(m.recall),m.fn+' planted accounts missed'],['False-alert rate',pct(m.far),m.fp+' of '+(m.tn+m.fp)+' legitimate accounts'],['PR area',m.auc.toFixed(3),'Trapezoidal integration']])+
  '<div class="panel gap">'+table(['Account model','Threshold','Precision','Recall','F1','False alerts','PR area'],models.map(([k,v])=>tr([k,(100*v.threshold).toFixed(2),pct(v.precision),pct(v.recall),pct(v.f1),v.fp+' / '+(v.fp+v.tn),v.auc.toFixed(3)])))+
  '<div class="k reason">Compared with behaviour alone, adding graph features changed false alerts from <b>'+b.fp+' to '+m.fp+'</b> and missed accounts from <b>'+b.fn+' to '+m.fn+'</b>. Each threshold maximizes validation F1.</div></div>'+
  '<div class="grid half gap"><div class="panel pad"><h2>Precision by recall</h2><span class=sea>━ Graph + behaviour</span>　<span class=muted>━ Behaviour</span><svg class=plot viewBox="0 0 560 230">'+[0,.25,.5,.75,1].map(x=>'<path stroke="#dae4ea" d="M40 '+(200-180*x)+'H535"/><text x=0 y="'+(204-180*x)+'">'+pct(x).replace('.0','')+'</text><text x="'+(40+485*x)+'" y=225>'+pct(x).replace('.0','')+'</text>').join('')+models.map(([k,v],i)=>'<polyline points="'+v.curve.map(([r,p])=>(40+485*r)+','+(200-180*p)).join(' ')+'" fill="none" stroke="'+(i?'#008476':'#839aad')+'" stroke-width="3"/>').join('')+'</svg></div><div class="panel pad"><h2>Recall by planted scenario</h2>'+Object.entries(metrics.scenarios).map(([k,[x,y]])=>'<div class="line between gap"><b>'+k.toUpperCase()+'</b><span>'+x+' of '+y+' accounts　'+pct(x/y)+' <span class=track><i style="background:#00766d;width:'+x/y*100+'%"></i></span></span></div>').join('')+'</div></div>'
@@ -117,31 +138,31 @@ function controls(){
  '<div class="grid half gap">'+Object.entries(db.controls||{}).map(([k,id])=>{let a=A[id];return '<section class="panel pad"><div class=between><h2 style="text-transform:capitalize">'+k+' · '+id+'</h2>'+tag(a.alert?'False alert':'Below cutoff',a.alert?'hot':'')+'</div><p>'+({merchant:'Unrelated customers make recurring payments.',family:'Household members share access to a device.',landlord:'The same tenants make repeated payments.',payroll:'A business distributes salaries to employees.'})[k]+'</p>'+kv('Observed signal',a.tags.join(' / ')||'Routine activity')+kv('Account score',a.score.toFixed(2)+' / 100')+kv('Review threshold',db.threshold.toFixed(2))+'<p>'+btn('Check evidence →',"inspect('"+id+"')")+'</p></section>'}).join('')+'</div>'
 }
 function funding(){
- let edges=['AB','BC','CD','DA'].map(([from,to],i)=>({id:'T00'+(i+1),from,to,time:[540,542,545,548][i],amount:[10000,9800,9600,9200][i]}))
- let z=trace(edges,edges,{A:10000,B:0,C:0,...(bounds===null?{}:{D:bounds})})
- return title('Challenge the evidence','Separate four-transfer exercise  /  INR only · no overdrafts · opening funds at B and C are zero')+
- '<div class="grid half gap"><section class="panel pad"><h2>Could the same money have returned?</h2><p>Hold all four transfers fixed. Change the amount D had before the first transfer.</p>'+table(['Time','From','To','Amount'],edges.map(e=>tr(['09:0'+(e.time-540),e.from,e.to,usd(e.amount)])))+'<p class=over>Opening balance at D</p><div class=row>'+[0,4000,9200,null].map(x=>btn(x===null?'Unknown':usd(x),'bounds='+x+';go(\'Funding\')',x===bounds?'primary':'')).join('')+'</div></section><section class="panel pad"><div class=over>Possible contribution from A</div><div class="big sea">'+(z.status=='ok'?usd(z.min)+' – '+usd(z.max):'Request opening balance')+'</div><p>'+z.reason+'</p>'+(z.status=='ok'?[z.min,z.max].map((x,i)=>'<div class="line gap">'+(i?'Maximum':'Minimum')+' from A<div style="height:25px;background:#e2a654;margin:10px 0"><div style="height:100%;background:#00766d;width:'+x/92+'%"></div></div>'+usd(x)+' incoming　/　'+usd(9200-x)+' earlier funds</div>').join(''):'')+'<div class=reason><p>Maximum flow enforces conservation through splits and merges. A feasible allocation cannot identify intent or the exact route.</p></div></section></div>'
+ current=trail(cur)
+ return title('Source of funds · '+cur.id,'Uses the active ledger. Choose another account in Cases to change the evidence.',btn('Open case',"go('Case')"))+
+ '<section class="panel pad gap"><h2>Challenge the evidence</h2><p>'+story(cur)+'</p>'+btn('How much could be the same money?','checkFunds()','primary')+'<div class="scroll gap">'+ledger(current)+'</div></section>'
 }
-function dataPage(){if(db.custom)return title('Imported ledger','Synthetic records only',btn('Download CSV','csv()'))+stats([['Accounts',all.length,'Active import'],['Transfers',E.length,'INR'],['Processing',db.elapsed+' ms','Ingestion through scoring'],['Window',db.window+' min','Fan threshold '+db.fan]])+'<p>Minutes '+E[0][3]+'–'+E.at(-1)[3]+'. Up to six hops and 160 extensions per start. The funding exercise and validation use separate sample data.</p>';return title('Data workspace','Local processing · Use synthetic records only')+stats([['Benchmark accounts',metrics.accounts,'Synthetic generator'],['Benchmark transfers',num(metrics.total),'60 days · seed '+metrics.seed],['Active ledger',num(E.length),db.custom?'Imported data':'Held-out transfers'],['Account graph',num(all.length),'Scored accounts']])+'<div class="grid half gap"><section class="panel pad"><h2>Investigation dataset</h2><p>Each transfer records sender, recipient, amount in INR, minute, device and beneficiary. Repeated edges retain their own timestamps.</p><p>'+btn('Open queue →',"go('Queue')",'primary')+' '+btn('Export active CSV',"csv()")+'</p><p>For new data, launch the Streamlit app and open the sidebar to upload a CSV. This offline viewer contains a scored snapshot.</p></section><section class="panel pad"><h2>Scope and limitations</h2><p>The model uses account behaviour, Louvain communities and one-hop neighbourhood exposure. Device sharing needs corroborating activity. The score is a screening signal, never proof.</p><p>Search is bounded to six hops. Validate runtime, memory and missed paths before scaling to a million transfers. The proposed next step is date-partitioned Parquet with overlapping DuckDB scans.</p></section></div>'}
+function dataPage(){if(db.custom)return title('Imported ledger','Synthetic records only',btn('Download CSV','csv()'))+stats([['Accounts',all.length,'Active import'],['Transfers',E.length,'INR'],['Processing',db.elapsed+' ms','Ingestion through scoring'],['Window',db.window+' min','Fan threshold '+db.fan]])+'<p>Minutes '+E[0][3]+'–'+E.at(-1)[3]+'. Up to six hops and 160 extensions per start. Source of funds uses the active ledger. Validation needs matching account labels.</p>';return title('Data workspace','Synthetic records only')+stats([['Benchmark accounts',metrics.accounts,'Synthetic generator'],['Benchmark transfers',num(metrics.total),'60 days · seed '+metrics.seed],['Active ledger',num(E.length),db.custom?'Imported data':'Held-out transfers'],['Account graph',num(all.length),'Scored accounts']])+'<div class="grid half gap"><section class="panel pad"><h2>Investigation dataset</h2><p>Each transfer records sender, recipient, amount in INR, minute, device and beneficiary. Repeated edges retain their own timestamps.</p><p>'+btn('Open queue →',"go('Queue')",'primary')+' '+btn('Export active CSV',"csv()")+'</p><p>'+(webMode?'Use Import ledger for a synthetic CSV.':'This offline viewer contains a scored snapshot.')+'</p></section><section class="panel pad"><h2>Scope and limitations</h2><p>The model uses account behaviour, Louvain groups of closely linked accounts and one-hop neighbourhood exposure. Device sharing needs corroborating activity. The score is a screening signal, never proof.</p><p>Search is bounded to six hops. Live scoring accepts up to 60,000 transfers.</p>'+speedPanel()+'<p></p></section></div>'}
 function csv(){download('ledger.csv','source,target,amount,minute,device,beneficiary\n'+E.map(e=>e.join(',')).join('\n'),'text/csv')}
-const views={Data:dataPage,Queue:queue,Cases:cases,Case:caseview,Funding:funding,...(db.custom?{}:{Controls:controls}),Validation:metricsPage}
+let views={Data:dataPage,Queue:queue,Cases:cases,Case:caseview,Funding:funding,...(db.custom?{}:{Controls:controls}),...(db.change?{Changes:comparison}:{}),Validation:db.custom?validateUpload:metricsPage}
 function go(p){
  clearInterval(timer);timer=null;page=p
- $('source').textContent=db.custom?'Imported · local':'Synthetic  /  local'
- $('nav').innerHTML=Object.keys(views).map(k=>btn(k,"go('"+k+"')",k==p?'on':'')).join('')
- $('main').innerHTML=(db.truncated?'<p class=notice>Search limit reached. Some paths may be missing.</p>':'')+views[p]()+'<footer>TRACEWISE　 /　 Review support only. Verify source records before escalation.　·　 Notes last for this session.</footer>'
- if(p=='Validation')evaluateCut();if(p=='Queue')refreshRows();if(p=='Case')paint();window.scrollTo(0,0)
+ $('source').textContent=db.custom?'Imported · synthetic':'Synthetic  /  local'
+ $('nav').innerHTML=Object.keys(views).filter(k=>k!=='Case').map(k=>btn(({Funding:'Source of funds',Controls:'Legitimate lookalikes'})[k]||k,"go('"+k+"')",k===(p==='Case'?'Cases':p)?'on':'')).join('')
+ $('main').innerHTML=(db.truncated?'<p class=notice>Search limit reached. Some paths may be missing.</p>':'')+(db.change?'<div class="notice">What-if scenario · '+db.change.tx+' excluded · Use Restore original to undo</div>':'')+views[p]()+'<footer>TRACEWISE　 /　 Review support only. Verify source records before escalation.　·　 Export notes before changing datasets.</footer>'
+ if(p=='Validation')db.custom?scoreLabels():evaluateCut();if(p=='Queue')refreshRows();if(p=='Case')paint();window.scrollTo(0,0)
 }
 function tour(i){
- let stages=[['Data','Start with the synthetic ledger.'],['Queue','Review ranked accounts.'],['Case','Trace the return payment.','A2333'],['Case','Check device and beneficiary overlap.','A2333','Links'],['Case','Inspect cross-community links.','A2333','Community'],['Case','Follow the split and merge.','A2342'],['Funding','Test an alternative funding source.'],['Controls','Inspect legitimate lookalikes.'],['Validation','Compare errors on unseen accounts.']]
+ let stages=[['Data','Start with the synthetic ledger.'],['Queue','Review ranked accounts.'],['Case','Trace the return payment.','A2333'],['Case','Check device and beneficiary overlap.','A2333','Links'],['Case','Inspect cross-community links.','A2333','Community'],['Case','Follow the split and merge.','A2342'],['Funding','Check the selected case against actual ledger entries.'],['Controls','Inspect legitimate lookalikes.'],['Validation','Compare errors on unseen accounts.']]
  idx=i;if(!stages[i]){$('coach').innerHTML='';return}
  let [p,d,a,m]=stages[i];if(a){cur=A[a];mode=m||'Trail'}
  $('coach').innerHTML='<div class=between><b>'+(i+1)+' / 9　'+d+'</b><div class=row>'+btn('Exit','tour(-1)')+btn(i==8?'Finish':'Next →','tour('+(i+1)+')')+'</div></div>';go(p)
 }
 document.addEventListener('click',e=>{let n=e.target.closest('[data-id]');if(n)inspect(n.dataset.id)})
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.dataset.id)inspect(e.target.dataset.id)})
+mount()
 if(db.custom)$('guide').remove()
-go('Queue')
+go(db.change?'Changes':'Queue')
 
 
 

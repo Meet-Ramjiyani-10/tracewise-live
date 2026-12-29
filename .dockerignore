@@ -1,0 +1,9 @@
+.git
+.venv
+.env*
+data
+__pycache__
+*.png
+*.jpg
+*.pdf
+node_modules

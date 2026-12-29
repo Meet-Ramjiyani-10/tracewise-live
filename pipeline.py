@@ -1,5 +1,6 @@
 from pathlib import Path
 import json, math, time
+from bisect import bisect_right, bisect_left
 from collections import defaultdict
 import networkx as nx, numpy as np, pandas as pd
 import xgboost as xgb
@@ -31,6 +32,7 @@ def analyse(df,window=45,fan=3):
  for g in communities:
   internal=2*W.subgraph(g).size(weight='weight')
   stats.append([len(g),nx.density(W.subgraph(g)),internal/sum(W.degree(a,weight='weight') for a in g),sum(any(len(dev[events[i][4]])>1 for i in out[a]) for a in g)/len(g)])
+ times={a:[events[i][3] for i in ids] for a,ids in out.items()}
  paths={};flags=defaultdict(set);cyc=defaultdict(int);hops=defaultdict(int);truncated=False
  def record(ids,tag):
   for a in {x for i in ids for x in events[i][:2]}:
@@ -41,7 +43,8 @@ def analyse(df,window=45,fan=3):
  def walk(ids,seen):
   nonlocal truncated,budget
   last=events[ids[-1]]
-  for j in out[last[1]]:
+  for pos in range(bisect_right(times.get(last[1],()),last[3]),len(out[last[1]])):
+   j=out[last[1]][pos]
    _,b,v,t,*_=events[j]
    if t<=last[3]:continue
    if t-events[ids[0]][3]>window:break
@@ -70,19 +73,20 @@ def analyse(df,window=45,fan=3):
   pays={events[i][5] for i in oo};shared=sum(len(ben[b])>=2 for b in pays)
   gaps=[];ratio=0
   for i in ii:
-   nxt=next((j for j in oo if events[j][3]>events[i][3]),None)
+   pos=bisect_right(times.get(a,()),events[i][3])
+   nxt=oo[pos] if pos<len(oo) else None
    if nxt is not None:
     dt=events[nxt][3]-events[i][3];gaps.append(dt)
     if dt<=10:ratio=max(ratio,min(1,events[nxt][2]/events[i][2]))
   fi=burst(ii,0,'Fan-in');fo=burst(oo,1,'Fan-out')
-  vel=max(j-np.searchsorted(ts,t-10)+1 for j,t in enumerate(ts))
+  vel=max(j-bisect_left(ts,t-10)+1 for j,t in enumerate(ts))
   median=float(np.median(vs[:-1] or vs));st=stats[group[a]]
   features[a]=[sum(vs),max(vs),ts[-1]-ts[0],int(vel),ratio,min(gaps or [99999]),vs[-1]/median,W.degree(a),len(pays)/max(1,len(oo)),len(peers),shared,*st[1:],fi,fo,cyc[a],hops[a]]
   accounts[a]=dict(id=a,group=group[a],peers=peers,devices=ds,median=median,latest=vs[-1],incoming=len(ii),outgoing=len(oo),ids=allids)
  seeds={a:float(cyc[a]>=3 or (hops[a]>=3 and features[a][4]>=.9)) for a in W}
  for a in W:
   risk=sum(seeds[b]*W[a][b]['weight'] for b in W[a])/W.degree(a,weight='weight')
-  features[a][9]=len(accounts[a]['peers']) if hops[a]>=2 or ratio>=.9 else 0
+  features[a][9]=len(accounts[a]['peers']) if hops[a]>=2 or features[a][4]>=.9 else 0
   features[a].append(round(12*risk,4))
   accounts[a].update(tags=sorted(flags[a]),path=paths.get(a,[]),f=dict(zip(cols,features[a])))
  return pd.DataFrame.from_dict(features,orient='index',columns=cols),dict(accounts=accounts,events=events,communities=stats,truncated=truncated)
@@ -98,6 +102,7 @@ def apply(m,X,data,threshold):
  for a,z in zip(X.index,zero):data['accounts'][a]['without']=float(z)*100
  return p
 def build():
+ (ROOT/'data').mkdir(exist_ok=True)
  t=time.time();df,labels=generate(seed=41);df.to_csv(ROOT/'transfers.csv',index=False);labels.to_csv(ROOT/'data/labels.csv',index=False);labels=labels.set_index('account')
  batches=[analyse(df[df.minute.between(l*1440,r*1440-1)]) for l,r in [(0,24),(24,42),(42,60)]]
  (tr,_),(va,_),(te,data)=batches
