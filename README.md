@@ -71,3 +71,12 @@ See [case storage and IBM test details](docs/deployment.md). The standalone app 
 Open Cases to inspect gross activity by network. Each transfer counts once, including successive hops of the same value. Open an account, inspect Why flagged and What could explain it, then select Escalate, Need information or Dismiss. Review the decision before saving. The latter two map to the existing Request records and Close audit states.
 
 Source of funds uses actual ledger rows. For each selected strictly ordered path, the solver bounds the contribution of its first payment to its last over feasible routes. Missing balances stay unknown. The displayed minimum is the maximum cumulative debit shortfall through the target under no overdrafts. It is a scenario constraint, never a known balance. Simultaneous postings, unsupported paths or inconsistent balances can prevent attribution. See [external diagnostics and speed](docs/deployment.md).
+
+
+
+
+commands to start 
+git clone -b codex/investigator-upgrade https://github.com/Meet-Ramjiyani-10/tracewise-live.git
+cd tracewise-live
+pip install -r requirements.txt
+python -m uvicorn server:app --reload
