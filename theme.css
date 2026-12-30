@@ -7,7 +7,7 @@
   --surface-alt: #f0f4f7;
   --ink: #12263a;
   --ink-secondary: #3b5166;
-  --soft: #4a6075;
+  --soft: #52677b;
   --edge: #d8e1e8;
   --edge-strong: #c2cfd9;
   --wash: #edf2f6;
@@ -72,26 +72,26 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #081420;
-  --paper: #0f2234;
-  --surface-alt: #0c1b2a;
-  --ink: #e6edf3;
-  --ink-secondary: #cdd9e5;
-  --soft: #8fa5b8;
-  --edge: #1d354d;
-  --edge-strong: #2b4a68;
-  --wash: #0c1b2a;
-  --nav: #050d15;
-  --nav-border: #1d354d;
+  --bg: #0a121c;
+  --paper: #111d2b;
+  --surface-alt: #162536;
+  --ink: #e5edf4;
+  --ink-secondary: #bccad8;
+  --soft: #96aac0;
+  --edge: #24384a;
+  --edge-strong: #354f65;
+  --wash: #162536;
+  --nav: #09131f;
+  --nav-border: #1e3346;
   --nav-text: #a9bece;
-  --nav-hover: #0f2234;
+  --nav-hover: #192e42;
 
-  --accent: #33c4b3;
-  --accent-hover: #4fd4c4;
-  --accent-contrast: #061917;
-  --hint: rgba(51, 196, 179, 0.14);
-  --row: rgba(51, 196, 179, 0.10);
-  --chip: #162c40;
+  --accent: #63dfc4;
+  --accent-hover: #82ebd4;
+  --accent-contrast: #06211e;
+  --hint: #123638;
+  --row: #143339;
+  --chip: #1c3044;
   --link: #9ccaf2;
 
   --alert: #ff9d8a;
@@ -101,15 +101,15 @@
   --caution-ink: #f6cd84;
   --caution-border: #5e4722;
 
-  --graph-bg: #081420;
-  --graph-dot: #1d354d;
-  --plot-grid: #1d354d;
-  --plot-axis: #8fa5b8;
-  --plot-primary: #33c4b3;
+  --graph-bg: #0c1a27;
+  --graph-dot: #1f3950;
+  --plot-grid: #24384a;
+  --plot-axis: #96aac0;
+  --plot-primary: #63dfc4;
   --plot-baseline: #71879d;
-  --lane-line: #2b4a68;
-  --lane-node-bg: #162c40;
-  --lane-node-ink: #e6edf3;
+  --lane-line: #2d465c;
+  --lane-node-bg: #1e3447;
+  --lane-node-ink: #e5edf4;
 
   --shadow-sm: none;
   --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.55);
