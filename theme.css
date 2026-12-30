@@ -285,6 +285,129 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
 .range { flex: 1; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .bare { border: 0; background: none; }
 
+/* Workflow hint strip & Risk distribution bar */
+.flowStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+  font-size: 12.5px;
+  color: var(--soft);
+}
+.flowStep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  color: var(--ink-secondary);
+  font-weight: 500;
+}
+.flowStep.active {
+  background: var(--hint);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.flowStep b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+}
+.flowStep.active b {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.riskDist {
+  padding: var(--s-3) var(--s-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.riskBar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--wash);
+  gap: 2px;
+}
+.riskBar span {
+  display: block;
+  height: 100%;
+  transition: width var(--t-slow) var(--ease);
+  border-radius: 2px;
+}
+.riskBar .rb-high { background: var(--alert); }
+.riskBar .rb-mid { background: #d49622; }
+.riskBar .rb-low { background: var(--edge-strong); }
+.riskLegend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-size: 12.5px;
+  color: var(--soft);
+}
+.riskLegend button {
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 999px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.riskLegend button:hover {
+  background: var(--wash);
+  border-color: var(--edge);
+  color: var(--ink);
+}
+.riskLegend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.navSep {
+  width: 1px;
+  height: 20px;
+  background: var(--nav-border);
+  margin: 0 var(--s-2);
+  flex-shrink: 0;
+  align-self: center;
+}
+.rowGo {
+  color: var(--soft);
+  font-weight: 600;
+  transition: transform var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  display: inline-block;
+}
+tr[data-id]:hover .rowGo {
+  color: var(--accent);
+  transform: translateX(2px);
+}
+.reasonChip {
+  display: inline-block;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 /* Header & Navigation */
 header {
   background: var(--nav);
