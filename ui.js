@@ -26,6 +26,7 @@ function refreshRows(){
  if(sortDesk!=='risk') matches.sort((a,b)=>deskOrder(b)[sortDesk]-deskOrder(a)[sortDesk]||b.score-a.score)
  $('counter').textContent=matches.length+' results'
  $('rows').innerHTML=table(['Account','Risk / 100','Signal','Reason to inspect','Incoming','FIFO left','Status',''],matches.slice(0,show).map(a=>tr([a.id,'<b class="'+(a.alert?'red':'sea')+'">'+a.score.toFixed(1)+'</b><span class=track><i style="width:'+a.score+'%"></i></span>',badges(a),reason(a),usd(deskOrder(a).in),usd(deskOrder(a).held),tag(notes[a.id]?.status||(a.alert?'Review':'Below cutoff'),a.alert?'hot':''),'→'],a.id)))+(matches.length>show?btn('Show more','show+=40;refreshRows()'):'')
+ animateListRows()
 }
 function openTop(){if(matches.length)inspect(matches[0].id)}
 function inspect(id){laneMode=true;cur=A[id];mode='Trail';go('Case')}
@@ -136,7 +137,7 @@ function metricsPage(){
 }
 function controls(){
  return title('Legitimate lookalikes','Four known synthetic controls  /  Ground truth appears only in this evaluation view')+
- '<div class="grid half gap">'+Object.entries(db.controls||{}).map(([k,id])=>{let a=A[id];return '<section class="panel pad"><div class=between><h2 style="text-transform:capitalize">'+k+' · '+id+'</h2>'+tag(a.alert?'False alert':'Below cutoff',a.alert?'hot':'')+'</div><p>'+({merchant:'Unrelated customers make recurring payments.',family:'Household members share access to a device.',landlord:'The same tenants make repeated payments.',payroll:'A business distributes salaries to employees.'})[k]+'</p>'+kv('Observed signal',a.tags.join(' / ')||'Routine activity')+kv('Account score',a.score.toFixed(2)+' / 100')+kv('Review threshold',db.threshold.toFixed(2))+'<p>'+btn('Check evidence →',"inspect('"+id+"')")+'</p></section>'}).join('')+'</div>'
+ '<div class="grid half gap">'+Object.entries(db.controls||{}).map(([k,id])=>{let a=A[id];return '<section class="panel pad spotlight"><div class=between><h2 style="text-transform:capitalize">'+k+' · '+id+'</h2>'+tag(a.alert?'False alert':'Below cutoff',a.alert?'hot':'')+'</div><p>'+({merchant:'Unrelated customers make recurring payments.',family:'Household members share access to a device.',landlord:'The same tenants make repeated payments.',payroll:'A business distributes salaries to employees.'})[k]+'</p>'+kv('Observed signal',a.tags.join(' / ')||'Routine activity')+kv('Account score',a.score.toFixed(2)+' / 100')+kv('Review threshold',db.threshold.toFixed(2))+'<p>'+btn('Check evidence →',"inspect('"+id+"')")+'</p></section>'}).join('')+'</div>'
 }
 function funding(){
  current=trail(cur)
@@ -151,8 +152,55 @@ function go(p){
  $('source').textContent=db.custom?'Imported · synthetic':'Synthetic  /  local'
  $('nav').innerHTML=Object.keys(views).filter(k=>k!=='Case').map(k=>{const active=k===(p==='Case'?'Cases':p);return '<button class="'+(active?'on':'')+'" '+(active?'aria-current="page"':'')+' onclick="go(\''+k+'\')">'+(({Funding:'Source of funds',Controls:'Legitimate lookalikes'})[k]||k)+'</button>'}).join('')
  $('main').innerHTML=(db.truncated?'<p class=notice>Search limit reached. Some paths may be missing.</p>':'')+(db.change?'<div class="notice">What-if scenario · '+db.change.tx+' excluded · Use Restore original to undo</div>':'')+views[p]()+'<footer><span><strong>Tracewise</strong> · Review support only. Verify source records before escalation.</span><span>Export notes before changing datasets.</span></footer>'
- if(p=='Validation')db.custom?scoreLabels():evaluateCut();if(p=='Queue')refreshRows();if(p=='Case')paint();window.scrollTo({top:0,behavior:'instant'})
+ if(p=='Validation')db.custom?scoreLabels():evaluateCut();if(p=='Queue')refreshRows();if(p=='Case')paint();runMotion();window.scrollTo({top:0,behavior:'instant'})
 }
+const reducedMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+function animateListRows(){
+ if(reducedMotion())return
+ document.querySelectorAll('#rows tbody tr[data-id]').forEach((row,i)=>{
+  if(i>=8)return
+  row.style.setProperty('--i',String(i))
+  row.classList.add('tw-row')
+ })
+}
+function runMotion(){
+ if(reducedMotion())return
+ const first=document.querySelector('#main > .between, #main > .stats')
+ if(first){first.classList.remove('tw-enter');void first.offsetWidth;first.classList.add('tw-enter')}
+ document.querySelectorAll('#main .stats .big').forEach(el=>{
+  const raw=el.textContent.trim(),m=raw.match(/^([₹]?)([\d,]+(?:\.\d+)?)(%| ms)?$/)
+  if(!m)return
+  const [,pre,numStr,suf='']=m,target=parseFloat(numStr.replaceAll(',',''))
+  if(!Number.isFinite(target)||target===0)return
+  const dec=(numStr.split('.')[1]||'').length,dur=360,t0=performance.now()
+  const tick=now=>{
+   const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3),val=target*e
+   el.textContent=pre+val.toLocaleString('en-IN',{minimumFractionDigits:dec,maximumFractionDigits:dec})+suf
+   if(k<1)requestAnimationFrame(tick);else el.textContent=raw
+  }
+  requestAnimationFrame(tick)
+ })
+}
+document.addEventListener('pointermove',e=>{
+ if(reducedMotion()||!window.matchMedia?.('(pointer: fine)').matches)return
+ const card=e.target.closest('.patterns button, .spotlight')
+ if(card){
+  const r=card.getBoundingClientRect()
+  card.style.setProperty('--mx',(e.clientX-r.left)+'px')
+  card.style.setProperty('--my',(e.clientY-r.top)+'px')
+ }
+ const mag=e.target.closest('button.primary')
+ if(mag&&!mag.disabled){
+  const r=mag.getBoundingClientRect()
+  const dx=Math.max(-2,Math.min(2,((e.clientX-(r.left+r.width/2))/(r.width/2))*2))
+  const dy=Math.max(-2,Math.min(2,((e.clientY-(r.top+r.height/2))/(r.height/2))*2))
+  mag.style.transform='translate('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px)'
+ }
+})
+document.addEventListener('pointerout',e=>{
+ const mag=e.target.closest('button.primary')
+ if(mag&&!mag.contains(e.relatedTarget))mag.style.transform=''
+})
 function tour(i){
  let stages=[['Data','Start with the synthetic ledger.'],['Queue','Review ranked accounts.'],['Case','Trace the return payment.','A2333'],['Case','Check device and beneficiary overlap.','A2333','Links'],['Case','Inspect cross-community links.','A2333','Community'],['Case','Follow the split and merge.','A2342'],['Funding','Check the selected case against actual ledger entries.'],['Controls','Inspect legitimate lookalikes.'],['Validation','Compare errors on unseen accounts.']]
  idx=i;if(!stages[i]){$('coach').innerHTML='';return}
