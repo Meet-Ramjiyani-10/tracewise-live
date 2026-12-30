@@ -125,15 +125,25 @@ const names={volume:'Total activity',peak:'Largest transfer',age:'Observed span 
 function modal(body){$('modal').innerHTML='<div class=between><h2 id="modalTitle">'+cur.id+' · Case file</h2>'+btn('Close',"$('modal').close()")+'</div>'+body;$('modal').showModal()}
 function explain(){modal('<p>TreeSHAP contributions to model log odds. Positive values raise the score. Associations cannot establish intent.</p>'+table(['Feature','Value','Effect'],cur.why.map(([k,v])=>tr([names[k],round(cur.f[k]),(v>0?'+':'')+v])))+'<p>'+reason(cur)+'. Check the underlying records before acting.</p>')}
 function setMode(m){mode=m;go('Case')}
+function hopStrip(ids){
+ const list=ids.slice(0,5)
+ if(!list.length)return ''
+ const nodes=list.map((i,j)=>{const [a,b,v]=E[i];return (j===0?'<span class="hopNode'+(a===cur.id?' focus':'')+'">'+esc(a)+'</span>':'')+'<span class="hopArrow" aria-hidden="true">─ '+usd(v)+' →</span><span class="hopNode'+(b===cur.id?' focus':'')+'">'+esc(b)+'</span>'}).join('')
+ const span=E[ids.at(-1)][3]-E[ids[0]][3]
+ return '<div class="hopStrip" aria-label="Money flow preview">'+nodes+(ids.length>5?'<span class="hopArrow">+'+(ids.length-5)+' more</span>':'')+tag(span+' min','info')+'</div>'
+}
 function caseview(){
  current=trail(cur);step=current.length;focusTx=current[0]
  let s=db.communities[cur.group]
- return title(cur.id+' · '+(cur.f.cycle?'Circular flow':cur.tags[0]||'Account review'),story(cur),btn('← Cases',"go('Cases')")+btn('GraphML','graphml()')+btn('Review & export','review()','primary'))+
+ return title(cur.id+' · '+(cur.f.cycle?'Circular flow':cur.tags[0]||'Account review'),reasonShort(cur),btn('← Cases',"go('Cases')")+btn('GraphML','graphml()')+btn('Review & export','review()','primary'))+
+ flowStrip(2)+
+ hopStrip(current)+
+ '<details class="compactSummary"><summary>Full summary & limits</summary><p>'+story(cur)+'</p></details>'+
  '<div class="grid gap caseGrid"><div style="min-width:0"><div class=panel><div class="between k"><div class=row>'+['Trail','Links','Community','Influence'].map(m=>btn(({Trail:'Money Trail',Links:'Linked entities',Community:'Community',Influence:'Influence'})[m],"setMode('"+m+"')",mode==m?'primary':'')).join('')+'</div>'+(mode=='Trail'?'<div class=row>'+btn(laneMode?'Network':'Lanes',"laneMode=!laneMode;this.textContent=laneMode?'Network':'Lanes';paint()")+btn('▶ Replay','replay()','primary')+'</div>':'')+'</div><div id=plot></div><div id=rail></div></div>'+
  '<div class="between gap">'+btn('How much could be the same money?','checkFunds()','primary')+'<div class=row>'+badges(cur)+'</div></div><div id="positions"></div><div class="panel gap"><div class="between k"><h2>Transfer evidence</h2>'+btn('All activity','historyView()')+'</div><div class=scroll>'+ledger(current)+'</div></div></div>'+
- '<aside class="panel pad"><div class=between><h2>'+cur.role+'</h2>'+tag(cur.alert?'Review':'Below cutoff',cur.alert?'hot':'')+'</div><b>'+cur.score.toFixed(1)+' / 100 · cutoff '+db.threshold.toFixed(2)+'</b>'+deskEvidence()+
+ '<aside class="panel pad"><div class=between><h2>'+cur.role+'</h2>'+tag(cur.alert?'Review':'Below cutoff',cur.alert?'hot':'')+'</div><div class="scoreMeter"><div class="between"><b class="'+(cur.alert?'red':'sea')+'" style="font-size:20px">'+cur.score.toFixed(1)+' <small style="display:inline">/ 100</small></b><small>Cutoff '+db.threshold.toFixed(2)+'</small></div><div class="scoreTrack" role="img" aria-label="Score '+cur.score.toFixed(1)+' against cutoff '+db.threshold.toFixed(2)+'"><div class="scoreFill'+(cur.alert?' hotFill':'')+'" style="width:'+Math.min(100,cur.score)+'%"></div><div class="cutMark" style="left:'+Math.min(100,db.threshold)+'%" title="Cutoff '+db.threshold.toFixed(2)+'"></div></div></div>'+deskEvidence()+
  '<div class="row gap">'+['Escalate','Need information','Dismiss'].map((t,i)=>btn(t,'decisionFor('+i+')',i?'':'primary')).join(' ')+'</div><details class=gap><summary>Account activity and model</summary>'+side(cur)+'</details>'+
- '<div class="line gap"><h3>Group C'+cur.group+' · '+s[0]+' accounts</h3><p>Density '+pct(s[1])+' · share of possible account pairs that exchanged funds.</p><p>'+cur.cross.length+' cross-group transfers · payments linking this account to another group. Check the counterparties.</p><small>Louvain groups accounts by payment links. Group membership alone does not establish coordination.</small></div></aside></div>'
+ '<div class="line gap"><h3>Group C'+cur.group+' · '+s[0]+' accounts</h3><div class="row" style="margin-top:6px">'+tag('Density '+pct(s[1]),'info')+tag(cur.cross.length+' cross-group','info')+'</div><details class="compactSummary"><summary>About Louvain groups</summary><p>Groups accounts by payment links. Membership alone does not establish coordination.</p></details></div></aside></div>'
 }
 function decisionFor(i){review();$('decision').value=['Escalate','Request records','Close'][i];$('remarks').focus()}
 function states(status){return ['Investigate','Request records','Escalate','Close'].map(v=>'<option value="'+v+'" '+(v===status?'selected':'')+'>'+({'Request records':'Need information',Close:'Dismiss'}[v]||v)+'</option>').join('')}

@@ -27,7 +27,7 @@ function balanceView(){
 }
 function deskEvidence(){
  const {support,against}=explainSides(cur)
- return '<div class="evidencePair"><section><h3>'+(cur.alert?'Why flagged':'Why reviewed')+'</h3>'+support.map(t=>'<p>'+t+'</p>').join('')+'<small>Trail IDs · '+current.slice(0,8).map(i=>db.tx[i]).join(', ')+'</small></section><section><h3>What could explain it</h3>'+against.map(t=>'<p>'+t+'</p>').join('')+'</section></div>'
+ return '<div class="evidencePair"><section><h3>'+(cur.alert?'Why flagged':'Why reviewed')+'</h3><ul class="evList evFor">'+support.map(t=>'<li><i aria-hidden="true"></i><span>'+t+'</span></li>').join('')+'</ul><div class="txChips">'+current.slice(0,6).map(i=>'<span class="txChip">'+db.tx[i]+'</span>').join('')+'</div></section><section><h3>What could explain it</h3><ul class="evList evAgainst">'+against.map(t=>'<li><i aria-hidden="true"></i><span>'+t+'</span></li>').join('')+'</ul></section></div>'
 }
 function laneChart(){
  const ids=current,shown=ids.slice(0,step),accounts=[...new Set(ids.flatMap(i=>E[i].slice(0,2)))]
