@@ -934,10 +934,22 @@ td:first-child { font-weight: 620; color: var(--link); font-family: var(--font-m
 .track i {
   height: 100%;
   display: block;
-  background: var(--alert);
+  background: var(--accent);
   border-radius: 999px;
   transform-origin: left center;
   animation: tw-bar-in var(--t-slow) var(--ease) both;
+}
+.track i.bar-high { background: var(--alert); }
+.track i.bar-mid { background: #d49622; }
+.track i.bar-low { background: var(--accent); }
+.amber { color: #a66a06; }
+:root[data-theme="dark"] .amber { color: #f2c15a; }
+.tag.mid { background: var(--caution-bg); color: var(--caution-ink); }
+.riskLegend button.active {
+  background: var(--hint);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 /* Case View: Graph, Lanes, Reachable Funds, Evidence */
