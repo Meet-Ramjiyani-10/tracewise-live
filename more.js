@@ -9,7 +9,7 @@ function caseTitle(c){
  const times=events.map(e=>e[3]),v=events.reduce((s,e)=>s+Math.round(e[2]*100),0)/100
  return n+' accounts · '+usd(v)+' gross in '+(Math.max(...times)-Math.min(...times))+' min'
 }
-function cases(){return title('Network cases','Trails sharing transfer IDs form a case. Gross totals count each hop. Open an account to inspect its trail.')+db.cases.map(c=>'<details class="panel pad gap"><summary><b>'+caseTitle(c)+'</b>　'+c.ids.length+' transfers　'+tag('Peak '+A[c.members[0]].score.toFixed(1),'info')+'</summary><p>'+c.ids.map(i=>db.tx[i]).join(', ')+'</p>'+table(['Account','Role','Signals','Score'],c.members.map(x=>tr([x,A[x].role,badges(A[x]),A[x].score.toFixed(2)],x)))+'</details>').join('')}
+function cases(){return title('Network cases','Trails sharing transfer IDs form a case. Gross totals count each hop. Open an account to inspect its trail.')+db.cases.map(c=>'<details class="panel pad gap"><summary><b>'+caseTitle(c)+'</b> · '+c.ids.length+' transfers · '+tag('Peak '+A[c.members[0]].score.toFixed(1),'info')+'</summary><p>'+c.ids.map(i=>db.tx[i]).join(', ')+'</p>'+table(['Account','Role','Signals','Score'],c.members.map(x=>tr([x,A[x].role,badges(A[x]),A[x].score.toFixed(2)],x)))+'</details>').join('')}
 function influence(a){
  let d=new Map
  for(let i of a.ids){let [x,y]=E[i],b=x===a.id?y:x;if(!d.has(b))d.set(b,[]);d.get(b).push(i)}

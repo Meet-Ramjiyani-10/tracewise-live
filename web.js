@@ -13,7 +13,7 @@ function mount(){
  useTheme(dark)
  if(!webMode)return
  document.body.classList.add('website')
- document.querySelector('header').insertAdjacentHTML('afterend','<div class="workspace"><div class="row"><i class="dot"></i><b id="dataset">Synthetic benchmark</b><span id="datasetInfo"></span></div><div class="row" id="tools"></div></div><dialog id="importBox"></dialog>')
+ document.querySelector('header').insertAdjacentHTML('afterend','<div class="workspace"><div class="row"><i class="dot" aria-hidden="true"></i><b id="dataset">Synthetic benchmark</b><span id="datasetInfo"></span></div><div class="row" id="tools"></div></div><dialog id="importBox" aria-labelledby="importTitle"></dialog>')
  const tools=$('tools')
  document.querySelector('header').append(tools)
  $('main').before(document.querySelector('.workspace'))
@@ -27,7 +27,7 @@ function updateTools(){
 }
 function popup(title,body){
  const box=$('importBox')
- box.innerHTML='<div class=between><h2>'+title+'</h2>'+btn('Close',"$('importBox').close()")+'</div>'+body+'<p role=status id=feedback></p>'
+ box.innerHTML='<div class=between><h2 id="importTitle">'+title+'</h2>'+btn('Close',"$('importBox').close()")+'</div>'+body+'<p role=status id=feedback></p>'
  if(!box.open)box.showModal()
 }
 async function post(path,data){

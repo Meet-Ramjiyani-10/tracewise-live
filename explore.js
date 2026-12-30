@@ -47,7 +47,7 @@ function focusStrip(){
  return '<div class="patterns gap">'+patterns.map((p,i)=>{
   const count=all.filter(a=>a.tags.includes(p)).length
   const path=['M6 15A10 10 0 1 1 13 25L6 20M6 26V20H12','M2 15L15 4 28 15 15 26Z','M4 8L12 15 4 22M15 8L23 15 15 22','M3 4L18 15 3 26M3 15H28','M27 4L12 15 27 26M2 15H27'][i]
-  return '<button class="'+(filter[2]===p?'picked':'')+'" onclick="pickPattern('+i+')"><svg width="30" height="30" aria-hidden="true"><path d="'+path+'" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>'+p+' <b>'+count+'</b></button>'
+  return '<button class="'+(filter[2]===p?'picked':'')+'" onclick="pickPattern('+i+')"><svg width="20" height="20" viewBox="0 0 30 30" aria-hidden="true"><path d="'+path+'" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'+p+' <b>'+count+'</b></button>'
  }).join('')+'</div><small>Pattern counts include all accounts. Select a pattern to reset the other filters.</small>'
 }
 function pickPattern(i){
