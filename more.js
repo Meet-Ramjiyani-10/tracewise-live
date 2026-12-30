@@ -18,7 +18,7 @@ function influence(a){
 }
 let cutoff=null
 function evaluation(){
- return '<section class="panel pad gap"><div class=between><h2>Explore the synthetic holdout</h2>'+btn('Reset thresholds','cutoff=null;go(\'Validation\')')+'</div><label class=flex>Graph cutoff <input class=range type=range min=0 max=100 step=.01 value="'+(cutoff??metrics.models['Graph + behaviour'].threshold*100)+'" oninput="cutoff=+this.value;evaluateCut()"><b id=cut></b></label><div id=result></div></section><h2 class=gap>Frozen benchmark · original thresholds</h2>'
+ return '<section class="panel pad gap evalPanel"><div class=between><h2>Explore the synthetic holdout'+infoTip('Same 50 reviews per model. Ties use ascending account ID. The slider changes only the Graph + behaviour row. Case decisions stay at the saved cutoff.')+'</h2>'+btn('Reset thresholds','cutoff=null;go(\'Validation\')')+'</div><label class=flex>Graph cutoff <input class=range type=range min=0 max=100 step=.01 value="'+(cutoff??metrics.models['Graph + behaviour'].threshold*100)+'" oninput="cutoff=+this.value;evaluateCut()"><b id=cut></b></label><div id=result></div></section><h2 class=gap>Frozen benchmark · original thresholds</h2>'
 }
 function evaluateCut(){
  let buttons='',counts=[]
@@ -33,13 +33,11 @@ function evaluateCut(){
  return tr([name,(limit*100).toFixed(2),tp.length,fp.length,fn.length,tn,div(tp.length,tp.length+fp.length),div(tp.length,total),div(2*tp.length,2*tp.length+fp.length+fn.length),div(fp.length,fp.length+tn),div(hits,50),div(hits,total)])
  })
  const [base,g]=counts
- $('result').innerHTML=metricStory(g.tp,g.fp,g.fn,base)+'<div class=scroll>'+table(['Model','Cut','TP','FP','FN','TN','Precision','Recall','F1','FPR','P@50','R@50'],rows)+'</div><small>Same 50 reviews per model. Ties use ascending account ID. Slider changes only the graph row. Case decisions use the original cutoff.</small><div class="row gap">'+buttons+'</div>'
+ $('result').innerHTML=metricStory(g.tp,g.fp,g.fn,base)+'<div class="scroll gap">'+table(['Model','Cut','TP','FP','FN','TN','Precision','Recall','F1','FPR','P@50','R@50'],rows)+'</div><div class="row gap">'+buttons+'</div>'
 }
 function metricStory(tp,fp,fn,base){
- const change=(a,b)=>a===b?'stay at '+a:(b<a?'fall':'rise')+' from '+a+' to '+b
- return '<section class="panel pad gap"><h3>'+(tp+fp)+' alerts · '+tp+' correct · '+fp+' false · '+fn+' planted accounts missed</h3>'+
- (base?'<p>With graph signals, false alerts '+change(base.fp,fp)+' and misses '+change(base.fn,fn)+'. Each model uses its displayed cutoff.</p>':'')+
- '<small>Precision measures how many alerts match planted accounts. Recall measures how many planted accounts we caught. False-alert rate measures how many legitimate accounts were flagged.</small></section>'
+ const tip=infoTip('Precision: how many alerts match planted accounts. Recall: how many planted accounts were caught. False-alert rate: how many legitimate accounts were flagged. Each model uses its displayed cutoff.')
+ return '<div class="storyChips" aria-label="Evaluation summary"><span class="chipVal">'+(tp+fp)+' alerts</span><span class="chipVal good">'+tp+' correct</span><span class="chipVal bad">'+fp+' false</span><span class="chipVal warn">'+fn+' missed</span>'+(base?'<span class="chipVal good">FP '+base.fp+' to '+fp+'</span><span class="chipVal">FN '+base.fn+' to '+fn+'</span>':'')+tip+'</div>'
 }
 function speedPanel(){
  const d=diagnosis
