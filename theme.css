@@ -581,6 +581,36 @@ details.compactSummary p {
   .pipeStrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* Step 6 & 7: False-alert comparison bars */
+.fpBars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: var(--s-3);
+}
+.fpRow {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: 13px;
+}
+.fpTrack {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--wash);
+  overflow: hidden;
+}
+.fpFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--edge-strong);
+  transform-origin: left center;
+  animation: tw-bar-in var(--t-slow) var(--ease) both;
+}
+.fpFill.best { background: var(--accent); }
+.fpFill.worst { background: var(--alert); }
+
 /* Header & Navigation */
 header {
   background: var(--nav);
