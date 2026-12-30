@@ -7,7 +7,7 @@
   --surface-alt: #f0f4f7;
   --ink: #12263a;
   --ink-secondary: #3b5166;
-  --soft: #52677b;
+  --soft: #4a6075;
   --edge: #d8e1e8;
   --edge-strong: #c2cfd9;
   --wash: #edf2f6;
@@ -72,26 +72,26 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0a121c;
-  --paper: #111d2b;
-  --surface-alt: #162536;
-  --ink: #e5edf4;
-  --ink-secondary: #bccad8;
-  --soft: #96aac0;
-  --edge: #24384a;
-  --edge-strong: #354f65;
-  --wash: #162536;
-  --nav: #09131f;
-  --nav-border: #1e3346;
+  --bg: #081420;
+  --paper: #0f2234;
+  --surface-alt: #0c1b2a;
+  --ink: #e6edf3;
+  --ink-secondary: #cdd9e5;
+  --soft: #8fa5b8;
+  --edge: #1d354d;
+  --edge-strong: #2b4a68;
+  --wash: #0c1b2a;
+  --nav: #050d15;
+  --nav-border: #1d354d;
   --nav-text: #a9bece;
-  --nav-hover: #192e42;
+  --nav-hover: #0f2234;
 
-  --accent: #63dfc4;
-  --accent-hover: #82ebd4;
-  --accent-contrast: #06211e;
-  --hint: #123638;
-  --row: #143339;
-  --chip: #1c3044;
+  --accent: #33c4b3;
+  --accent-hover: #4fd4c4;
+  --accent-contrast: #061917;
+  --hint: rgba(51, 196, 179, 0.14);
+  --row: rgba(51, 196, 179, 0.10);
+  --chip: #162c40;
   --link: #9ccaf2;
 
   --alert: #ff9d8a;
@@ -101,15 +101,15 @@
   --caution-ink: #f6cd84;
   --caution-border: #5e4722;
 
-  --graph-bg: #0c1a27;
-  --graph-dot: #1f3950;
-  --plot-grid: #24384a;
-  --plot-axis: #96aac0;
-  --plot-primary: #63dfc4;
+  --graph-bg: #081420;
+  --graph-dot: #1d354d;
+  --plot-grid: #1d354d;
+  --plot-axis: #8fa5b8;
+  --plot-primary: #33c4b3;
   --plot-baseline: #71879d;
-  --lane-line: #2d465c;
-  --lane-node-bg: #1e3447;
-  --lane-node-ink: #e5edf4;
+  --lane-line: #2b4a68;
+  --lane-node-bg: #162c40;
+  --lane-node-ink: #e6edf3;
 
   --shadow-sm: none;
   --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.55);
@@ -728,6 +728,52 @@ footer {
   .patterns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mapping { grid-template-columns: minmax(0, 1fr); }
   dialog { padding: var(--s-4); }
+}
+
+/* Low-intensity interactive micro-components (React Bits-inspired, zero-dep) */
+/* 1. SpotlightCard — subtle hover-only radial sheen on pattern & control cards */
+.patterns button,
+.spotlight {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.patterns button::before,
+.spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    180px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--accent) 9%, transparent),
+    transparent 70%
+  );
+  transition: opacity 180ms var(--ease);
+}
+.patterns button:hover::before,
+.spotlight:hover::before {
+  opacity: 1;
+}
+
+/* 2. AnimatedList — gentle 3px rise & fade on view switch and first visible rows */
+@keyframes tw-fade-up {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tw-enter {
+  animation: tw-fade-up 190ms var(--ease) both;
+}
+#rows tbody tr[data-id].tw-row {
+  animation: tw-fade-up 170ms var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 20ms);
+}
+
+/* 3. Magnet — subtle transform transition for primary CTAs (capped at 2px in JS) */
+button.primary {
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
