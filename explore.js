@@ -2,7 +2,7 @@ let trialCut = null
 function validateUpload(){
  const top=title('Account validation','Active ledger only · Labels are matched after scoring')
  if(!db.truth)return top+'<section class="panel pad gap"><h2>Bring your own evaluation labels</h2><p>Choose Evaluate labels in the workspace. Upload one row per account with columns <b>account,label</b>. Use 1 for a planted positive and 0 for a legitimate account.</p><p>No benchmark scores are substituted for missing labels.</p></section>'
- return top+'<section class="panel pad gap"><div class=between><h2>Explore the review threshold</h2>'+btn('Reset cutoff',"trialCut=null;go('Validation')")+'</div><label class="flex gap">Score <input aria-label="Evaluation cutoff" class=range type=range min=0 max=100 step=.01 value="'+(trialCut??db.threshold)+'" oninput="trialCut=+this.value;scoreLabels()"><strong id=cut></strong></label><small>Exploratory only. Queue decisions stay at the saved model cutoff.</small></section><div id=lab></div>'
+ return top+'<section class="panel pad gap evalPanel"><div class=between><h2>Explore the review threshold'+infoTip('Exploratory only. Queue decisions stay at the saved model cutoff.')+'</h2>'+btn('Reset cutoff',"trialCut=null;go('Validation')")+'</div><label class="controlRow">Score <input aria-label="Evaluation cutoff" class=range type=range min=0 max=100 step=.01 value="'+(trialCut??db.threshold)+'" oninput="trialCut=+this.value;scoreLabels()"><strong id=cut></strong></label></section><div id=lab></div>'
 }
 function scoreLabels(){
  if(!db.truth)return
