@@ -28,7 +28,7 @@ def desk():
 
 @app.get("/sample/{name}")
 def sample(name:str):
-    if name not in ("challenge.csv","transfers.csv","practice-labels.csv"):
+    if name not in ("challenge.csv","transfers.csv","practice-labels.csv","stress.csv","stress-labels.csv"):
         raise HTTPException(404)
     return FileResponse(P/name,media_type="text/csv",filename=name)
 
@@ -68,3 +68,70 @@ def investigate(payload:Import):
         return result
     except ValueError as e:
         raise HTTPException(422,str(e)) from e
+
+# Retrospective evidence tests. Never mutate the operational ledger or accept labels.
+from typing import Literal
+from threading import BoundedSemaphore
+import json
+import pandas as pd
+from pipeline import analyse
+import xgboost as xgb
+
+class EvidenceQuery(BaseModel):
+    account: str = Field(pattern=r'^[A-Za-z0-9_-]{1,32}$')
+    action: Literal['compare','before','through','omit','devices','window']
+    tx: str | None = Field(None,max_length=32)
+    ledger: Import | None = None
+    minutes: int = Field(90,ge=10,le=90)
+
+_slots=BoundedSemaphore(2)
+
+def evidence_frame(inp):
+    if inp is None:
+        book=json.loads((P/'casebook.json').read_text())
+        d=pd.DataFrame(book['events'],columns=FIELDS)
+        d['tx']=book['tx']
+        return d,45,3
+    raw=read_csv(inp.csv.encode())
+    if len(raw.columns)>100 or inp.labels is not None:
+        raise ValueError('Supply only ledger columns.')
+    mapping=inp.mapping or {k:v for k,v in suggest(raw.columns).items() if v}
+    if not set(FIELDS)<=mapping.keys()<=set(FIELDS+['tx']) or not set(mapping.values())<=set(raw.columns):
+        raise ValueError('Invalid mapping.')
+    if any(k.strip().lower() in ('label','is_mule','is_fraud','ground_truth','is_laundering') for k in mapping.values()):
+        raise ValueError('Labels cannot enter scoring.')
+    d,errors=validate(raw,mapping)
+    if errors:raise ValueError('Invalid ledger.')
+    return d[d.tx!=inp.exclude].sort_values('minute',kind='stable'),inp.window,inp.fan
+
+@app.post('/api/evidence')
+def evidence(q:EvidenceQuery):
+    if not _slots.acquire(blocking=False):
+        raise HTTPException(429,'Two investigations are running. Please retry.')
+    try:
+        d,w,k=evidence_frame(q.ledger)
+        if q.action in ('omit','before','through'):
+            selected=d.loc[d.tx==q.tx]
+            if len(selected)!=1:raise ValueError('Select an active transfer.')
+            minute=selected.iloc[0]['minute']
+            if q.action=='omit':d=d[d.tx!=q.tx]
+            elif q.action=='before':d=d[d.minute<minute]
+            else:d=d[d.minute<=minute]
+        elif q.action=='devices':
+            d=d.assign(device=['isolated_'+str(i) for i in range(len(d))])
+        elif q.action=='window':w=q.minutes
+        if not ((d.source==q.account)|(d.target==q.account)).any():
+            return dict(score=None,rows=len(d))
+        x,graph=analyse(d[FIELDS],w,k)
+        model=xgb.XGBClassifier()
+        if q.action=='compare':
+            model.load_model(P/'challenger.json')
+            x=x[model.get_booster().feature_names]
+        else:
+            model.load_model(P/'graph.json')
+        score=float(model.predict_proba(x.loc[[q.account]])[0,1])*100
+        return dict(score=score,rows=len(d),truncated=graph['truncated'],features=graph['accounts'][q.account]['f'])
+    except ValueError as e:
+        raise HTTPException(422,str(e)) from e
+    finally:
+        _slots.release()

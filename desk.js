@@ -11,10 +11,11 @@ function explainSides(a){
  const ids=a.ids,outs=ids.filter(i=>E[i][0]===a.id)
  const repeat=outs.length-new Set(outs.map(i=>E[i][1])).size
  const support=[reason(a)],against=[]
+ if(a.tags.includes('Rapid')&&a.f.passThrough===0)support.push('Rapid movement occurs along the trail. This account did not itself forward a credit within ten minutes.')
  if(a.peers.length)support.push(a.peers.length+' other sender(s) share a device. Ownership is unverified.')
  if(repeat)against.push(repeat+' of '+outs.length+' outgoing payments revisit a recipient. Check for recurring business.')
  if(!a.f.cycle)against.push('No closed loop found in the bounded search.')
- if(a.f.passThrough<0.5)against.push('For this account, no next debit within 10 minutes reached half the preceding credit.')
+ if(a.f.passThrough<0.5&&!a.tags.includes('Rapid'))against.push('For this account, no next debit within 10 minutes reached half the preceding credit.')
  if(a.peers.length)against.push('Shared access could reflect a household or workplace.')
  if(!against.length)against.push('No strong counter-signal identified. Check for reversals and linked refund records.')
  return {support,against}
@@ -27,7 +28,7 @@ function balanceView(){
 }
 function deskEvidence(){
  const {support,against}=explainSides(cur)
- return '<div class="evidencePair"><section><h3>'+(cur.alert?'Why flagged':'Why reviewed')+'</h3>'+support.map(t=>'<p>'+t+'</p>').join('')+'<small>Trail IDs · '+current.slice(0,8).map(i=>db.tx[i]).join(', ')+'</small></section><section><h3>What could explain it</h3>'+against.map(t=>'<p>'+t+'</p>').join('')+'</section></div>'
+ return modelEvidence(cur)+'<div class="evidencePair"><section><h3>Observed activity</h3>'+support.map(t=>'<p>'+t+'</p>').join('')+'<small>Trail IDs · '+current.slice(0,8).map(i=>db.tx[i]).join(', ')+'</small></section><section><h3>What could explain it</h3>'+against.map(t=>'<p>'+t+'</p>').join('')+'</section></div>'
 }
 function laneChart(){
  const ids=current,shown=ids.slice(0,step),accounts=[...new Set(ids.flatMap(i=>E[i].slice(0,2)))]
@@ -52,7 +53,7 @@ function laneChart(){
  return '<div class="laneBox">'+parts.join('')+'</svg></div><small class="laneKey">Gaps from previous transfer · % forwarded compares the next linked debit with the preceding credit. Amount ratio only, origin unknown. Select a recipient to open its case.</small>'
 }
 function deskSort(){
- return '<label>Sort <select aria-label="Queue order" onchange="sortDesk=this.value;refreshRows()"><option value="risk">Risk first</option><option value="held" '+(sortDesk==='held'?'selected':'')+'>Unforwarded first</option><option value="in" '+(sortDesk==='in'?'selected':'')+'>Incoming first</option></select></label>'
+ return '<label>Sort <select aria-label="Queue order" onchange="sortDesk=this.value;refreshRows()"><option value="risk">Risk first</option><option value="coverage" '+(sortDesk==='coverage'?'selected':'')+'>Distinct trails first</option><option value="held" '+(sortDesk==='held'?'selected':'')+'>Unforwarded first</option><option value="in" '+(sortDesk==='in'?'selected':'')+'>Incoming first</option></select></label>'
 }
 function deskOrder(a){
  if(!a.totals){

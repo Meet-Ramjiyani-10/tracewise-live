@@ -737,3 +737,20 @@ footer {
     scroll-behavior: auto !important;
   }
 }
+.drivers {margin-top:12px;padding:12px;background:var(--wash);border-radius:8px}
+.drivers .kv{font-size:13px;padding:4px 0}
+.drivers button{margin-top:8px}
+.lab .row{flex-wrap:wrap;gap:7px}
+.lab button,.lab select{font-size:13px;padding:8px}
+.scoreLine{display:grid;grid-template-columns:115px 1fr 50px 52px;align-items:center;gap:8px;font-size:13px;margin:14px 0}
+.labTrack{height:11px;background:var(--wash);position:relative;border-radius:3px}
+.labTrack i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.labTrack em{position:absolute;top:-4px;bottom:-4px;border-left:2px solid var(--ink)}
+@media(max-width:480px){.scoreLine{grid-template-columns:80px 1fr 42px 45px;font-size:12px;gap:4px}}
+@media(max-width:820px){
+ .caseGrid .between,.reach .between,.caseGrid .flex{flex-wrap:wrap}
+ .caseGrid .between>*,.caseGrid .row,.reach select,header nav{min-width:0;max-width:100%}
+ .caseGrid button{white-space:normal}
+ .reach{overflow-wrap:anywhere}
+ .caseGrid input[type=range]{min-width:0}
+}

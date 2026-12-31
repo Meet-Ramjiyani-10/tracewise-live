@@ -80,3 +80,7 @@ commands to start
 -cd tracewise-live
 -pip install -r requirements.txt
 -python -m uvicorn server:app --reload
+
+## Evidence Lab
+
+[Round 2 walkthrough, data generation and limitations](docs/round2.md). Start the FastAPI desk for retrospective rescoring. Open A2333 and choose Evidence lab. Validation compares analyst coverage and two XGBoost models. Use Load stress test for a fresh synthetic import with separate evaluation labels.

@@ -1,6 +1,6 @@
 import random, pandas as pd
 from pathlib import Path
-def generate(seed=27,n=2000,count=40000):
+def generate(seed=27,n=2000,count=40000,ring_ids=None):
  r=random.Random(seed); rows=[]; truth=[];all_devices={}
  for period,(start,end) in enumerate([(0,24),(24,42),(42,60)]):
   ids=[f'A{j+1000}' for j in range(n*period//3,n*(period+1)//3)]
@@ -21,6 +21,9 @@ def generate(seed=27,n=2000,count=40000):
    if g==0:v=10000
    # Two lookalike groups per pattern use the same transaction topology.
    planted=g<15
+   if planted and ring_ids is not None:
+    for u,vv,_ in flows:
+     for index in (u,vv):ring_ids[q[index]]=f"{period}-{g}"
    for j,(a,b,f) in enumerate(flows):
     add(q[a],q[b],v*f,t+2*j+(2 if j==3 and g==0 else 0))
     for z in [a,b]:

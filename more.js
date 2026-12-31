@@ -1,4 +1,4 @@
-function badges(a){return a.tags.map(t=>tag(t,'info')).join(' ')||tag('Behaviour','info')}
+function badges(a){return a.tags.map(t=>tag(t==='Rapid'?'Rapid trail':t,'info')).join(' ')||tag('Behaviour','info')}
 function story(a){
  const p=trail(a),s=a.split,span=E[p.at(-1)][3]-E[p[0]][3]
  let line=s&&!a.f.cycle?s.origin+(s.credit?' received '+usd(s.credit)+' and':'')+' sent '+usd(s.sent)+' along '+s.n+' branches. '+usd(s.merged)+' reached '+s.dest+(s.credit?' ('+pct(s.merged/s.credit)+' of the incoming payment)':'')+'.':a.f.cycle?usd(E[p[0]][2])+' left '+E[p[0]][0]+' and '+usd(E[p.at(-1)][2])+' returned.':reason(a)+'.'
@@ -93,7 +93,7 @@ function checkFunds(){
   $('calc').onclick=()=>{
    const balances=Object.fromEntries(z.missing.map((x,i)=>[x,$('b'+i).value===''?null:+$('b'+i).value]))
    const result=trace(rows,edges,balances,true)
-   $('answer').textContent=!$('complete').checked?'Unknown · confirm ledger assumptions first.':result.status==='ok'?usd(result.min)+' – '+usd(result.max)+' possible. '+result.reason+' This range cannot establish origin.':'Unknown · '+result.reason
+   $('answer').textContent=!$('complete').checked?'Unknown · confirm ledger assumptions first.':result.status==='ok'?usd(result.min)+' – '+usd(result.max)+' possible. '+result.reason+' This range cannot establish origin. Verify opening balances, external credits and refund references before escalating.':'Unknown · '+result.reason
   }
  }
  $('pair').onchange=draw
