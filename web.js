@@ -7,23 +7,22 @@ function useTheme(dark){
  button.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">'+(dark?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>':'<path d="M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z"/>')+'</svg>'+(dark?'Light':'Dark')
 }
 function mount(){
- document.querySelector('header').insertAdjacentHTML('beforeend','<button id="theme" aria-label="Toggle dark mode" onclick="useTheme(this.getAttribute(&quot;aria-pressed&quot;)!==&quot;true&quot;)"></button>')
+ document.querySelector('#headerActions').insertAdjacentHTML('beforeend','<button id="theme" aria-label="Toggle dark mode" onclick="useTheme(this.getAttribute(&quot;aria-pressed&quot;)!==&quot;true&quot;)"></button>')
  let dark=false
  try{dark=localStorage.getItem('tracewise-mode')==='dark'}catch{}
  useTheme(dark)
  if(!webMode)return
  document.body.classList.add('website')
- document.querySelector('header').insertAdjacentHTML('afterend','<div class="workspace"><div class="row"><i class="dot" aria-hidden="true"></i><b id="dataset">Synthetic benchmark</b><span id="datasetInfo"></span></div><div class="row" id="tools"></div></div><dialog id="importBox" aria-labelledby="importTitle"></dialog>')
- const tools=$('tools')
- document.querySelector('header').append(tools)
- $('main').before(document.querySelector('.workspace'))
+ document.querySelector('#headerActions').insertAdjacentHTML('afterbegin','<div id="tools"></div>')
+ $('dsChip').hidden=false
+ document.body.insertAdjacentHTML('beforeend','<dialog id="importBox" aria-labelledby="importTitle"></dialog>')
  updateTools()
  checkHealth()
 }
 let activeImport=null
 function updateTools(){
  $('dataset').textContent=activeImport?.name||'Synthetic benchmark'
- $('datasetInfo').textContent=num(E.length)+' transfers  /  '+num(all.length)+' accounts'+(db.stats?' / '+num(db.stats.devices)+' devices':'')+(db.custom?'  /  '+db.elapsed+' ms':'')+(db.device_mode==='no_device'?' / no-device mode':'')
+ $('datasetInfo').textContent=num(E.length)+' / '+num(all.length)+(db.custom?' · '+db.elapsed+' ms':'')+(db.device_mode==='no_device'?' · no-device':'')
  $('tools').innerHTML=btn('Saved cases','savedList()')+(db.custom?btn('Restore sample','location.reload()')+btn('Evaluate labels','evaluateFile()')+(db.change?btn('Restore original','loadDesk(activeImport,null)'):E.length>1?btn('Challenge evidence','excludeFile()'):''):btn('Try a case','practice()'))+btn('Import ledger','openImport()','primary')
 }
 function popup(titleText,body){
@@ -38,7 +37,7 @@ async function post(path,data){
  return result
 }
 function openImport(){
- popup('Import a synthetic ledger','<p>CSV · Up to 8 MB and 60,000 transfers. Elapsed whole minutes, positive INR amounts. Export current notes before switching. <b>No login required.</b></p><input class=wide type=file accept=".csv" onchange="previewLedger(this.files[0])"><p><a href="/sample/challenge.csv">Download example CSV</a> · <a href="/sample/stress.csv">Download stress test CSV</a></p><div id="preview"></div>')
+ popup('Import a synthetic ledger','<p>CSV · Up to 8 MB and 60,000 transfers. Elapsed whole minutes, positive INR amounts. Export current notes before switching.</p><input class=wide type=file accept=".csv" onchange="previewLedger(this.files[0])"><p><a href="/sample/challenge.csv">Download example CSV</a> · <a href="/sample/stress.csv">Download stress test CSV</a></p><div id="preview"></div>')
 }
 async function readText(file){
  if(!file||file.size>8388608)throw Error('Select a CSV up to 8 MB.')
@@ -95,7 +94,7 @@ async function loadDesk(input,exclude=null,target=null){
   fifoCache.clear();unspent=residuals(E).remaining
   cur=all[0];mode='Trail';laneMode=true;step=0;idx=-1;notes={};show=40;current=[];linkset=[]
   cutoff=null;trialCut=null;sortDesk='risk';filter=['','All accounts','','',0]
-  views={Data:dataPage,Queue:queue,Cases:cases,Case:caseview,Funding:funding,...(db.change?{Changes:comparison}:{}),Validation:validateUpload}
+  views={Queue:queue,Cases:cases,Case:caseview,...(db.change?{Changes:comparison}:{}),Validation:validateUpload,Data:dataPage}
   const g=$('guide');if(g)g.hidden=true;$('coach').innerHTML=''
   updateTools();dialog.close();go(target||(exclude?'Changes':'Queue'))
  }catch(e){feedback.textContent=e.message}

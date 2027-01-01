@@ -4,7 +4,7 @@ const xmlEsc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replace
 const csvCell=v=>{const s=String(v);return /^[=+\-@\t\r]/.test(s)?"'"+s.replaceAll('"','""'):(/[",\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s)}
 const plural=(n,w)=>num(n)+' '+w+(n===1?'':'s')
 let A=db.accounts,E=db.events,all=Object.values(A).sort((a,b)=>b.score-a.score),alerts=all.filter(a=>a.alert)
-const usd=x=>'₹'+Number(x).toLocaleString('en-IN',{minimumFractionDigits:Number.isInteger(x)?0:2,maximumFractionDigits:2})
+const usd=x=>'₹'+Number(x).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})
 const pct=x=>(100*x).toFixed(1)+'%'
 const num=x=>Number(x).toLocaleString('en-IN')
 const fmt=t=>'Day '+(1+Math.floor(t/1440))+' · '+String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(t%60).padStart(2,'0')
@@ -35,21 +35,29 @@ function queue(){
  const statusOpts=[['Review','Review'],['All accounts','All accounts'],['Below cutoff','Below cutoff']]
  const patOpts=[['','Any pattern'],['Circular flow','Circular flow'],['Split and merge','Split and merge'],['Chain','Chain'],['Rapid','Rapid trail'],['Fan-in','Fan-in'],['Fan-out','Fan-out']]
  const grpOpts=[['','All groups'],...db.communities.map((_,i)=>['C'+i,'C'+i])]
- return title('Review queue','Account-level screening · '+(db.custom?'Imported synthetic ledger':'Held-out period · Days 43–60 · no login required'),btn('Clear filters','reset()')+btn('Open first match →','openTop()','primary'))+
- stats([['Accounts',num(all.length),plural(E.length,'transfer')],['Above threshold',num(alerts.length),'Cutoff '+db.threshold.toFixed(2)+' / 100'],['Communities',num(db.communities.length),'Louvain interaction groups'],['Shared devices',num(new Set(all.filter(a=>a.peers.length).flatMap(a=>a.devices)).size),'Context only · verify ownership']])+
- focusStrip()+'<section class="panel gap"><div class="row filter"><input type=search placeholder="Search account ID" aria-label="Search account ID" value="'+esc(filter[0])+'" oninput="filter[0]=this.value;debouncedRefresh()">'+
+ const sharedDevs=new Set(all.filter(a=>a.peers.length).flatMap(a=>a.devices)).size
+ return '<div class="queueHead"><div><h1 style="display:inline">Review queue</h1><span class="sub">'+(db.custom?'Imported synthetic ledger':'Held-out period · Days 43–60')+'</span></div><div class=row>'+btn('Clear filters','reset()')+btn('Open first match →','openTop()','primary')+'</div></div>'+
+ '<div class="kpiLine" aria-label="Dataset summary">'+
+ '<span><b>'+num(all.length)+'</b> accounts · '+plural(E.length,'transfer')+'</span><i class="kpiSep" aria-hidden="true"></i>'+
+ '<span class="kpiHot"><b>'+num(alerts.length)+'</b> above cutoff ('+db.threshold.toFixed(2)+')</span><i class="kpiSep" aria-hidden="true"></i>'+
+ '<span><b>'+num(db.communities.length)+'</b> linked groups</span><i class="kpiSep" aria-hidden="true"></i>'+
+ '<span><b>'+num(sharedDevs)+'</b> shared devices (unverified)</span></div>'+
+ focusStrip()+'<section class="panel gap"><div class="row filter"><input id="qSearch" type=search placeholder="Search account ID  (/)" aria-label="Search account ID" value="'+esc(filter[0])+'" oninput="filter[0]=this.value;debouncedRefresh()">'+
  '<select aria-label="Filter by Status" onchange="filter[1]=this.value;refreshRows()">'+opts(statusOpts,filter[1])+'</select>'+
  '<select aria-label="Filter by Pattern" onchange="filter[2]=this.value;refreshRows()">'+opts(patOpts,filter[2])+'</select>'+
- '<select aria-label="Filter by Community group" onchange="filter[3]=this.value;refreshRows()">'+opts(grpOpts,filter[3])+'</select>'+
+ '<select aria-label="Filter by Linked group" onchange="filter[3]=this.value;refreshRows()">'+opts(grpOpts,filter[3])+'</select>'+
  '<label>Min score <input type=number min=0 max=100 value="'+esc(filter[4])+'" oninput="filter[4]=Math.max(0,Math.min(100,Number(this.value)||0));refreshRows()"></label>'+deskSort()+'<span class=muted id=counter aria-live=polite></span></div><div class=scroll id=rows></div></section>'
 }
 function reset(){sortDesk='risk';filter=['',db.custom?'All accounts':'Review','','',0];show=40;go('Queue')}
-let matches=[],searchTimer
+let matches=[],searchTimer,kbIdx=-1
 function debouncedRefresh(){clearTimeout(searchTimer);searchTimer=setTimeout(refreshRows,120)}
 function refreshRows(){
  matches=all.filter(a=>a.id.toLowerCase().includes(filter[0].toLowerCase())&&(filter[1]==='All accounts'||a.alert===(filter[1]==='Review'))&&(!filter[2]||a.tags.includes(filter[2]))&&(!filter[3]||filter[3]==='C'+a.group)&&a.score>=filter[4])
+ // Break ties between equal displayed scores (e.g. 98.5) by money not yet moved (estimate), then incoming.
  if(sortDesk==='coverage')matches=diversify(matches)
- else if(sortDesk!=='risk')matches.sort((a,b)=>deskOrder(b)[sortDesk]-deskOrder(a)[sortDesk]||b.score-a.score)
+ else if(sortDesk==='risk')matches.sort((a,b)=>(Number(b.score.toFixed(1))-Number(a.score.toFixed(1)))||(deskOrder(b).held-deskOrder(a).held)||(deskOrder(b).in-deskOrder(a).in)||a.id.localeCompare(b.id))
+ else matches.sort((a,b)=>deskOrder(b)[sortDesk]-deskOrder(a)[sortDesk]||(b.score-a.score)||a.id.localeCompare(b.id))
+ kbIdx=-1
  $('counter').textContent=plural(matches.length,'result')
  if(!matches.length){
   $('rows').innerHTML='<div class="emptyState">No accounts match these filters. <button onclick="reset()">Clear filters</button></div>'
@@ -59,9 +67,14 @@ function refreshRows(){
   const st=notes[a.id]?.status
   const lbl=st?statusLabel(st):(a.alert?'Review':'Below cutoff')
   const cls=st==='Close'?'info':st==='Request records'?'caution':st==='Escalate'?'hot':(a.alert?'hot':'')
-  return tr([esc(a.id),'<span class="nowrap"><b class="'+(a.alert?'red':'sea')+'">'+a.score.toFixed(1)+'</b><span class=track><i style="width:'+a.score+'%"></i></span></span>',badges(a),esc(reason(a)),'<span class="nowrap">'+usd(deskOrder(a).in)+'</span>','<span class="nowrap">'+usd(deskOrder(a).held)+'</span>',tag(lbl,cls),'→'],a.id)
+  const barCls=a.score>=75?'':(a.alert?'mid':'low')
+  const rTxt=reason(a)
+  return tr([esc(a.id),'<span class="nowrap"><b class="'+(a.alert?'red':'sea')+'">'+a.score.toFixed(1)+'</b><span class=track><i class="'+barCls+'" style="width:'+a.score+'%"></i></span></span>',badges(a,2),'<span title="'+esc(rTxt)+'">'+esc(rTxt)+'</span>','<span class="mono">'+usd(deskOrder(a).in)+'</span>','<span class="mono">'+usd(deskOrder(a).held)+'</span>',tag(lbl,cls),'→'],a.id)
  })
- $('rows').innerHTML=table(['Account','Risk / 100','Signal','Reason to inspect','Incoming','FIFO left','Status',''],body)+(matches.length>show?btn('Show more ('+(matches.length-show)+' remaining)','show+=40;refreshRows()'):'')
+ const hdrs=['Account','<span class="numCol">Risk / 100</span>','Signals','Reason to inspect','Incoming','Not yet moved (estimate)','Status','']
+ $('rows').innerHTML=table(hdrs,body)+(matches.length>show?'<div class="k">'+btn('Show more ('+(matches.length-show)+' remaining)','show+=40;refreshRows()')+'</div>':'')
+ $('rows').querySelectorAll('th:nth-child(2),td:nth-child(2),th:nth-child(5),td:nth-child(5),th:nth-child(6),td:nth-child(6)').forEach(el=>el.classList.add('numCol'))
+ $('rows').querySelectorAll('td:nth-child(4)').forEach(el=>el.classList.add('reasonCell'))
 }
 function openTop(){if(matches.length)inspect(matches[0].id)}
 function inspect(id){if(page!=='Case')backPage=page;laneMode=true;cur=A[id];mode='Trail';go('Case')}
@@ -169,9 +182,9 @@ function caseview(){
  const crumb='<div class="crumb"><button onclick="go(\''+backPage+'\')">'+backLbl+'</button><span>/</span><span>'+esc(cur.id)+'</span></div>'
  return title(esc(cur.id)+' · '+(cur.f.cycle?'Circular flow':cur.tags[0]==='Rapid'?'Rapid trail':(cur.tags[0]||'Account review')),esc(story(cur)),btn('← '+backLbl,"go('"+backPage+"')")+btn('GraphML','graphml()')+btn('Review & export','review()','primary'),crumb)+
  '<div class="grid gap caseGrid"><div style="min-width:0"><div class=panel><div class="between k"><div class=row>'+['Trail','Links','Community','Influence'].map(m=>btn(({Trail:'Money Trail',Links:'Linked entities',Community:'Community',Influence:'Influence'})[m],"setMode('"+m+"')",mode===m?'primary':'')).join('')+'</div>'+(mode==='Trail'?'<div class=row>'+btn(timeScale?'Sequence':'Time scale',"timeScale=!timeScale;this.textContent=timeScale?'Sequence':'Time scale';paint()")+btn(laneMode?'Network':'Lanes',"laneMode=!laneMode;this.textContent=laneMode?'Network':'Lanes';paint()")+'<button id=replayBtn class=primary onclick="replay()">▶\uFE0E Replay</button></div>':'')+'</div><div id=plot></div><div id=rail></div></div>'+
- '<div class="between gap">'+(webMode?btn('Evidence lab','openLab()','primary'):'')+btn('How much could be the same money?','checkFunds()')+'<div class=row>'+badges(cur)+'</div></div><div id="positions"></div>'+
+ '<div id="positions"></div>'+inlineFundsCard()+
  '<div class="summaryBox"><div class=between><h3>Automatic case summary</h3><div class=row><small id=copyHint role=status></small>'+btn('Copy summary','copySummary()')+'</div></div><p>'+esc(summary())+'</p></div>'+
- '<div class="panel gap"><div class="between k"><h2>Transfer evidence</h2>'+btn('All activity','historyView()')+'</div><div class=scroll>'+ledger(current)+'</div></div></div>'+
+ '<div class="panel gap"><div class="between k"><h2>Transfer evidence</h2><div class=row>'+badges(cur)+btn('All activity','historyView()')+'</div></div><div class=scroll>'+ledger(current)+'</div></div></div>'+
  '<aside class="panel pad"><div class=between><h2>'+esc(cur.role)+'</h2>'+headTag+'</div><b>'+cur.score.toFixed(2)+' / 100 · cutoff '+db.threshold.toFixed(2)+'</b>'+deskEvidence()+
  '<div class="row gap">'+['Escalate','Need information','Dismiss'].map((t,i)=>btn(t,'decisionFor('+i+')',i===0&&cur.alert?'primary':'')).join(' ')+'</div><details class=gap><summary>Account statistics</summary>'+side(cur)+'</details>'+
  '<div class="line gap"><h3>Group C'+cur.group+' · '+s[0]+' accounts</h3><p>Density '+pct(s[1])+' · '+cur.cross.length+' cross-group transfers.</p><small>Louvain groups accounts by interaction frequency. Membership alone does not indicate coordination.</small></div></aside></div>'
@@ -205,7 +218,7 @@ function metricsPage(){
  evaluation()+coveragePanel()+stressPanel()+ibmPanel()
 }
 function controls(){
- return title('Legitimate lookalikes','Four known synthetic controls · Ground truth appears only in this evaluation view')+
+ return title('Legitimate lookalikes','Archetype regression checks (not blind tests — payroll and family informed feature fixes)')+
  '<div class="grid half gap">'+Object.entries(db.controls||{}).map(([k,id])=>{
   const a=A[id],lowDrivers=a.why.filter(([,v])=>v<0).slice(0,3)
   return '<section class="panel pad"><div class=between><h2 style="text-transform:capitalize">'+esc(k)+' · '+esc(id)+'</h2>'+tag(a.alert?'False alert':'Below cutoff',a.alert?'hot':'')+'</div><p>'+({merchant:'Unrelated customers make recurring payments.',family:'Household members share access to a device.',landlord:'The same tenants make repeated payments.',payroll:'A business distributes salaries to employees.'})[k]+'</p>'+kv('Observed signal',esc(a.tags.map(t=>t==='Rapid'?'Rapid trail':t).join(' / ')||'Routine activity'))+kv('Account score',a.score.toFixed(2)+' / 100')+kv('Review threshold',db.threshold.toFixed(2))+(lowDrivers.length?'<div class=drivers><h3>Why below cutoff (log odds)</h3>'+lowDrivers.map(([f,v])=>'<div class=kv><span>'+esc(names[f]||f)+'</span><b class=sea>'+v.toFixed(2)+'</b></div>').join('')+'</div>':'')+'<p class=gap>'+btn('Check evidence →',"inspect('"+esc(id)+"')")+'</p></section>'
@@ -220,30 +233,50 @@ function funding(){
  '<section class="panel pad gap"><h2>Challenge the evidence</h2><p>'+esc(story(cur))+'</p><div class=row>'+(webMode?btn('Evidence lab','openLab()','primary'):'')+btn('How much could be the same money?','checkFunds()')+'</div><div class="scroll gap">'+ledger(current)+'</div></section>'
 }
 function dataPage(){
- if(db.custom)return title('Imported ledger','Synthetic records only · no login required',btn('Download CSV','csv()'))+stats([['Accounts',num(all.length),'Active import'],['Transfers',num(E.length),'INR'],['Processing',db.elapsed+' ms','Full pipeline (parse→score)'],['Window',db.window+' min','Fan threshold '+db.fan]])+'<p>Minutes '+E[0][3]+'–'+E.at(-1)[3]+'. Same-minute transfers traced by row order. Up to six hops and 160 extensions per start. Validation needs matching account labels.</p>'
- return title('Data workspace','Synthetic records only · no login required')+stats([['Benchmark accounts',num(metrics.accounts),'Synthetic generator'],['Benchmark transfers',num(metrics.total),'60 days · seed '+metrics.seed],['Active ledger',num(E.length),'Held-out transfers'],['Account graph',num(all.length),'Scored accounts']])+
- '<div class="grid half gap"><section class="panel pad"><h2>Investigation dataset</h2><p>Each transfer records sender, recipient, amount in INR, minute, device and beneficiary. Repeated edges and same-minute transfers retain their own order. No organizer common graph was supplied by Incursion; upload any matching CSV to score it immediately.</p><p>'+btn('Open queue →',"go('Queue')",'primary')+' '+btn('Export active CSV',"csv()")+'</p></section><section class="panel pad"><h2>Scope and limitations</h2><p>Monotonic XGBoost uses account behaviour, Louvain communities, hub-damped one-hop exposure, and optional device features. Scores are screening priorities, never proof.</p>'+speedPanel()+'</section></div>'
+ if(db.custom)return title('Imported ledger','Synthetic records only',btn('Download CSV','csv()'))+stats([['Accounts',num(all.length),'Active import'],['Transfers',num(E.length),'INR'],['Processing',db.elapsed+' ms','Full pipeline (parse→score)'],['Window',db.window+' min','Fan threshold '+db.fan]])+'<p>Minutes '+E[0][3]+'–'+E.at(-1)[3]+'. Same-minute transfers traced by row order. Up to six hops and 160 extensions per start. Validation needs matching account labels.</p>'
+ return title('Data workspace','Synthetic records only')+stats([['Benchmark accounts',num(metrics.accounts),'Synthetic generator'],['Benchmark transfers',num(metrics.total),'60 days · seed '+metrics.seed],['Active ledger',num(E.length),'Held-out transfers'],['Account graph',num(all.length),'Scored accounts']])+
+ '<div class="grid half gap"><section class="panel pad"><h2>Investigation dataset</h2><p>Each transfer records sender, recipient, amount in INR, minute, device and beneficiary. Repeated edges and same-minute transfers retain their own order. Upload any matching synthetic CSV via Import ledger.</p><p>'+btn('Open queue →',"go('Queue')",'primary')+' '+btn('Export active CSV',"csv()")+'</p></section><section class="panel pad"><h2>Scope and limitations</h2><p>Monotonic XGBoost uses account behaviour, linked groups, hub-damped one-hop exposure, and optional device features. Scores are screening priorities, never proof.</p>'+speedPanel()+'</section></div>'
 }
 function csv(){download('ledger.csv','source,target,amount,minute,device,beneficiary\n'+E.map(e=>e.map(csvCell).join(',')).join('\n'),'text/csv')}
-let views={Data:dataPage,Queue:queue,Cases:cases,Case:caseview,Funding:funding,...(db.custom?{}:{Controls:controls}),...(db.change?{Changes:comparison}:{}),Validation:db.custom?validateUpload:metricsPage}
+// Queue first, Data last; Source of funds lives inside Case view.
+let views={Queue:queue,Cases:cases,Case:caseview,...(db.custom?{}:{Controls:controls}),...(db.change?{Changes:comparison}:{}),Validation:db.custom?validateUpload:metricsPage,Data:dataPage}
 function go(p){
+ if(p==='Funding'){inspect(cur.id);setTimeout(()=>$('fundsSection')?.scrollIntoView({behavior:'smooth'}),40);return}
  clearTimeout(searchTimer);clearInterval(timer);timer=null;page=p
  $('source').textContent=db.custom?'Imported · synthetic':'Synthetic / local'
- $('nav').innerHTML=Object.keys(views).filter(k=>k!=='Case').map(k=>{const active=k===(p==='Case'?(views[backPage]?backPage:'Queue'):p);return '<button class="'+(active?'on':'')+'" '+(active?'aria-current="page"':'')+' onclick="go(\''+k+'\')">'+(({Funding:'Source of funds',Controls:'Legitimate lookalikes'})[k]||k)+'</button>'}).join('')
- $('main').innerHTML=(db.truncated?'<p class=notice>Search limit reached. Some paths may be missing.</p>':'')+(db.change?'<div class="notice">What-if scenario · '+esc(db.change.tx)+' excluded · Use Restore original to undo</div>':'')+views[p]()+'<footer><span><strong>Tracewise</strong> · Review support only. Verify source records before escalation.</span><span>Export notes before changing datasets.</span></footer>'
+ $('nav').innerHTML=Object.keys(views).filter(k=>k!=='Case').map(k=>{const active=k===(p==='Case'?(views[backPage]?backPage:'Queue'):p);return '<button class="'+(active?'on':'')+'" '+(active?'aria-current="page"':'')+' onclick="go(\''+k+'\')">'+(({Controls:'Legitimate lookalikes'})[k]||k)+'</button>'}).join('')
+ $('main').innerHTML=(db.truncated?'<p class=notice>Search limit reached. Some paths may be missing.</p>':'')+(db.change?'<div class="notice">What-if scenario · '+esc(db.change.tx)+' excluded · Use Restore original to undo</div>':'')+views[p]()+'<footer><span><strong>Tracewise</strong> · Review support only. Verify source records before escalation.</span><span><kbd>/</kbd> search · <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>Esc</kbd> back</span></footer>'
  if(p==='Validation')db.custom?scoreLabels():evaluateCut()
  if(p==='Queue')refreshRows()
  if(p==='Case')paint()
  window.scrollTo({top:0,behavior:'instant'})
 }
 function tour(i){
- const stages=[['Data','Start with the synthetic ledger.'],['Queue','Review ranked accounts.'],['Case','Trace the return payment.','A2333'],['Case','Check device and beneficiary overlap.','A2333','Links'],['Case','Inspect cross-community links.','A2333','Community'],['Case','Follow the split and merge.','A2342'],['Funding','Check feasible funding bounds against ledger entries.'],['Controls','Inspect legitimate lookalikes.'],['Validation','Compare 10-seed, no-device and stress results.']]
+ const stages=[['Queue','Review ranked accounts (7–8 visible above the fold).'],['Case','Trace the return payment.','A2333'],['Case','Check device and beneficiary overlap.','A2333','Links'],['Case','Inspect linked-group crossovers.','A2333','Community'],['Case','Follow the split and merge.','A2342'],['Case','Check Source of funds opening-balance bounds inside the case.','A2333','Trail',true],['Controls','Inspect regression archetype checks.'],['Validation','Compare 10-seed averages (~85% P, ~70% R), no-device gap & limits.'],['Data','Review schema and measured full-pipeline timings.']]
  idx=i;if(!stages[i]){$('coach').innerHTML='';return}
- const [p,d,a,m]=stages[i];if(a&&A[a]){cur=A[a];mode=m||'Trail'}
+ const [p,d,a,m,scrollFunds]=stages[i];if(a&&A[a]){cur=A[a];mode=m||'Trail'}
  $('coach').innerHTML='<div class=between><b>'+(i+1)+' / 9 · '+esc(d)+'</b><div class=row>'+btn('Exit','tour(-1)')+btn(i===8?'Finish':'Next →','tour('+(i+1)+')')+'</div></div>';go(p)
+ if(scrollFunds)setTimeout(()=>$('fundsSection')?.scrollIntoView({behavior:'smooth'}),60)
 }
 document.addEventListener('click',e=>{const n=e.target.closest('[data-id]');if(n)inspect(n.dataset.id)})
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset?.id){e.preventDefault();inspect(e.target.dataset.id)}})
+document.addEventListener('keydown',e=>{
+ if((e.key==='Enter'||e.key===' ')&&e.target.dataset?.id){e.preventDefault();inspect(e.target.dataset.id);return}
+ const tagN=e.target.tagName;const typing=tagN==='INPUT'||tagN==='TEXTAREA'||tagN==='SELECT'||e.target.isContentEditable
+ if(e.key==='Escape'&&page==='Case'&&!$('modal').open&&!$('importBox')?.open){go(views[backPage]?backPage:'Queue');return}
+ if(typing||$('modal').open||$('importBox')?.open)return
+ if(e.key==='/'&&page==='Queue'){e.preventDefault();$('qSearch')?.focus();return}
+ if(page==='Queue'&&(e.key==='j'||e.key==='k')){
+  const rows=[...document.querySelectorAll('#rows tbody tr[data-id]')]
+  if(!rows.length)return
+  e.preventDefault()
+  kbIdx=e.key==='j'?Math.min(rows.length-1,kbIdx+1):Math.max(0,kbIdx-1)
+  rows.forEach((r,i)=>r.classList.toggle('kb-focus',i===kbIdx))
+  rows[kbIdx].scrollIntoView({block:'nearest'})
+ }else if(page==='Queue'&&e.key==='Enter'&&kbIdx>=0){
+  const rows=document.querySelectorAll('#rows tbody tr[data-id]')
+  if(rows[kbIdx])inspect(rows[kbIdx].dataset.id)
+ }
+})
 mount()
 if(db.custom)$('guide')?.remove()
 go(db.change?'Changes':'Queue')

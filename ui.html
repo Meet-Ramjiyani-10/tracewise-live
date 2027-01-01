@@ -12,20 +12,25 @@
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
 <header>
-  <div class="brand">
-    <svg width="28" height="28" viewBox="0 0 34 34" aria-hidden="true">
-      <path d="M5 9 17 27 29 6 5 9" fill="none" stroke="#6ee7c8" stroke-width="2.4" stroke-linejoin="round"/>
-      <g fill="#0c2436" stroke="#6ee7c8" stroke-width="2.6">
-        <circle cx="5" cy="9" r="3.4"/>
-        <circle cx="17" cy="27" r="3.4"/>
-        <circle cx="29" cy="6" r="3.4"/>
-      </g>
-    </svg>
-    <b>Tracewise</b>
+  <div class="header-top">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 34 34" aria-hidden="true">
+        <path d="M5 9 17 27 29 6 5 9" fill="none" stroke="#4fd1c5" stroke-width="2.6" stroke-linejoin="round"/>
+        <g fill="#14213d" stroke="#4fd1c5" stroke-width="2.8">
+          <circle cx="5" cy="9" r="3.4"/>
+          <circle cx="17" cy="27" r="3.4"/>
+          <circle cx="29" cy="6" r="3.4"/>
+        </g>
+      </svg>
+      <b>Tracewise</b>
+      <span class="dsChip" id="dsChip" hidden><i class="dot" aria-hidden="true"></i><span id="dataset">Synthetic benchmark</span><span class="dsSep">·</span><span id="datasetInfo"></span></span>
+    </div>
+    <div class="header-actions" id="headerActions">
+      <span class="right" id="source"></span>
+      <button class="demo" onclick="tour(0)" id="guide">Guided demo</button>
+    </div>
   </div>
   <nav id="nav" aria-label="Primary navigation"></nav>
-  <span class="right" id="source"></span>
-  <button class="demo" onclick="tour(0)" id="guide">Guided demo</button>
 </header>
 <div id="coach" role="region" aria-label="Guided walkthrough"></div>
 <main id="main" tabindex="-1"></main>

@@ -77,7 +77,7 @@ function laneChart(){
  return '<div class="laneBox">'+parts.join('')+'</svg></div><small class="laneKey">'+(timeScale?'Horizontal axis proportional to elapsed time (minimum separation applied for simultaneous events). ':'Equal horizontal spacing by transfer sequence. Switch to Time scale for elapsed intervals. ')+'Amount ratio compares linked consecutive hops only; origin unknown. Select a node or arrow to inspect that account.</small>'
 }
 function deskSort(){
- return '<label>Sort <select aria-label="Queue order" onchange="sortDesk=this.value;refreshRows()"><option value="risk">Risk first</option><option value="coverage" '+(sortDesk==='coverage'?'selected':'')+'>Distinct trails first</option><option value="held" '+(sortDesk==='held'?'selected':'')+'>Unforwarded first</option><option value="in" '+(sortDesk==='in'?'selected':'')+'>Incoming first</option></select></label>'
+ return '<label>Sort <select aria-label="Queue order" onchange="sortDesk=this.value;refreshRows()"><option value="risk">Risk first</option><option value="coverage" '+(sortDesk==='coverage'?'selected':'')+'>Distinct trails first</option><option value="held" '+(sortDesk==='held'?'selected':'')+'>Not yet moved first</option><option value="in" '+(sortDesk==='in'?'selected':'')+'>Incoming first</option></select></label>'
 }
 function deskOrder(a){
  if(!a.totals){
@@ -97,7 +97,7 @@ function multiseedPanel(){
   '<span class="nowrap">'+s.auc.mean.toFixed(3)+' ± '+s.auc.std.toFixed(3)+'</span>',
   '<span class="nowrap">'+pct(s.f1.min)+'–'+pct(s.f1.max)+'</span>',
  ]))
- return '<section class="panel pad gap"><h2>10-seed evaluation · mean ± std (ring-disjoint splits)</h2><p>Evaluated across '+multiseed.seeds.length+' independent seeds ('+multiseed.seeds.join(', ')+') in '+multiseed.seconds+' s total. Each seed fits on days 1–24, picks its F1 threshold on days 25–42, and evaluates unseen cohorts on days 43–60. Graph topology without device signals lifts F1 strongly with minimal gap to the full model.</p><div class=scroll>'+table(['Model','Precision','Recall','False-alert rate','F1','PR-AUC','F1 range'],rows)+'</div><small>Synthetic cohorts only. Lower threshold drift and narrow F1 range show stability across random graphs — not real-bank transfer.</small></section>'
+ return '<section class="panel pad gap"><h2>10-seed evaluation · mean ± std (ring-disjoint splits)</h2><p>Across '+multiseed.seeds.length+' independent seeds ('+multiseed.seeds.join(', ')+') in '+multiseed.seconds+' s: adding graph features lifts F1 from <b>63.1%</b> to <b>75.5%</b> (~<b>85%</b> precision, ~<b>70%</b> recall), and removing device signals costs only ~1 F1 point (<b>74.5%</b>).</p><div class=scroll>'+table(['Model','Precision','Recall','False-alert rate','F1','PR-AUC','F1 range'],rows)+'</div><small>Synthetic cohorts only. Lower threshold drift and narrow F1 range show stability across random graphs — not real-bank transfer.</small></section>'
 }
 function proofView(){
  const entries=Object.entries(proofResults)

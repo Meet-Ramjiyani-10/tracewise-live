@@ -1,8 +1,32 @@
-function badges(a){return a.tags.map(t=>tag(t==='Rapid'?'Rapid trail':t,'info')).join(' ')||tag('Behaviour','info')}
+function badges(a,maxShown=0){
+ const mapped=a.tags.map(t=>t==='Rapid'?'Rapid trail':t)
+ if(!mapped.length)return tag('Behaviour','info')
+ if(maxShown>0&&mapped.length>maxShown){
+  const rest=mapped.slice(maxShown)
+  return '<span class="tagRow" title="'+esc(mapped.join(', '))+'">'+mapped.slice(0,maxShown).map(t=>tag(t,'info')).join('')+'<span class="tagMore">+'+rest.length+'</span></span>'
+ }
+ return mapped.map(t=>tag(t,'info')).join(' ')
+}
 function story(a){
  const p=trail(a),s=a.split,span=E[p.at(-1)][3]-E[p[0]][3]
  const line=s&&!a.f.cycle?s.origin+(s.credit?' received '+usd(s.credit)+' and':'')+' sent '+usd(s.sent)+' along '+s.n+' branches. '+usd(s.merged)+' reached '+s.dest+(s.credit?' ('+pct(s.merged/s.credit)+' of the incoming payment)':'')+'.':a.f.cycle?usd(E[p[0]][2])+' left '+E[p[0]][0]+' and '+usd(E[p.at(-1)][2])+' returned.':reason(a)+'.'
  return line+' Trail '+db.tx[p[0]]+' to '+db.tx[p.at(-1)]+' spans '+span+' min. Gross amounts do not prove attribution. Check settlement or refund records.'
+}
+function inlineFundsCard(){
+ const ids=current.slice()
+ if(!ids.length)return ''
+ const accounts=[...new Set(ids.flatMap(i=>E[i].slice(0,2)))]
+ const maxT=E[ids.at(-1)][3]
+ const delta=new Map(),floor=new Map()
+ for(const [from,to,amount,time] of E){
+  if(time>maxT)break
+  const v=Math.round(amount*100)
+  delta.set(from,(delta.get(from)||0)-v)
+  delta.set(to,(delta.get(to)||0)+v)
+  floor.set(from,Math.max(floor.get(from)||0,-delta.get(from)))
+ }
+ const chips=accounts.slice(0,6).map(a=>'<span class="floorChip">'+esc(a)+': min '+esc(usd((floor.get(a)||0)/100))+'</span>').join('')
+ return '<section class="fundsCard" id="fundsSection"><div class="between"><div><h3>Source of funds · opening-balance uncertainty</h3><small>Exact integer-paise bounds require verified opening balances (separate from the FIFO estimate above). Below are minimum no-overdraft floors — not true balances.</small></div><div class="row">'+(webMode?btn('Evidence lab','openLab()'):'')+btn('Calculate bounds','checkFunds()','primary')+'</div></div><div class="fundsFloors">'+chips+(accounts.length>6?'<span class="floorChip">+'+(accounts.length-6)+' more</span>':'')+'</div></section>'
 }
 function caseTitle(c){
  const events=c.ids.map(i=>E[i]),n=new Set(events.flatMap(e=>e.slice(0,2))).size
