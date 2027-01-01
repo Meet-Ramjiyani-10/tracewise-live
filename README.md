@@ -1,5 +1,7 @@
 # Tracewise
 
+**Model experiment** · [Results and reproduction steps](MODEL-RESULTS.md). This branch includes a separate command-line challenger. The desk still uses the release model. Run `python score_flow.py challenge.csv comparison.csv` after setup to compare both models on the same payments.
+
 *An investigation desk for potential money-mule networks and layered payments.*
 
 **Tracewise helps fraud analysts follow money across accounts and decide which payment patterns deserve a closer look.** It connects transfers into a timeline, shows why an account was flagged and lets an analyst test whether the finding still holds when the evidence changes.
@@ -75,7 +77,7 @@ The funding solver asks a different question. Given complete records, known open
 Use **Python 3.13**. The repository includes trained models and a sample casebook. You can explore them without training a model, configuring a database or obtaining an API key. The hosted version may differ from this branch.
 
 ~~~powershell
-git clone --branch feat/merged-v2 https://github.com/Meet-Ramjiyani-10/tracewise-live.git
+git clone --branch codex/model-performance https://github.com/Meet-Ramjiyani-10/tracewise-live.git
 cd tracewise-live
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
