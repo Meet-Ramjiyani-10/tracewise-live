@@ -139,14 +139,16 @@
     const payees = nodes.filter(id => id.startsWith("Payee "));
     const accts = nodes.filter(id => !id.startsWith("Device ") && !id.startsWith("Payee "));
     const rowPlace = (arr, y, pad) => {
-      const span = Math.min(W - pad * 2, Math.max(0, (arr.length - 1) * 145));
+      const avail = W - pad * 2;
+      const stepX = arr.length > 1 ? Math.min(145, avail / (arr.length - 1)) : 0;
+      const span = stepX * Math.max(0, arr.length - 1);
       const x0 = W / 2 - span / 2;
       arr.forEach((id, i) => {
-        pos[id] = [arr.length === 1 ? W / 2 : x0 + (i * span) / (arr.length - 1), y];
+        pos[id] = [arr.length === 1 ? W / 2 : x0 + i * stepX, y];
       });
     };
     rowPlace(devices, 64, 120);
-    rowPlace(accts, H / 2, 90);
+    rowPlace(accts, H / 2, 74);
     rowPlace(payees, H - 64, 120);
     return pos;
   }
@@ -285,6 +287,7 @@
   function buildSvgContent() {
     const pos = state.pos;
     const showAllLabels = mode === "Trail" && state.nodes.length <= 8;
+    const edgeLabels = [];
     const edgeParts = state.edges.map(e => {
       if (!edgeMatchesFilter(e) || !pos[e.from] || !pos[e.to] || e.from === e.to) return "";
       const c = curveFor(e, pos[e.from], pos[e.to]);
@@ -296,11 +299,13 @@
       const dash = !isPay ? 'stroke-dasharray="4 4"' : e.cross ? 'stroke-dasharray="7 4"' : "";
       const labelTxt = isPay ? (e.count > 1 ? `${e.count} tx · ${fmtShortInr(e.total)}` : fmtShortInr(e.total)) : "";
       const showLabel = isPay && (showAllLabels || sel || e.count > 1 || (mode === "Community" && e.cross));
+      if (showLabel) {
+        edgeLabels.push(`<g class="twEdgeLabel" data-ekey="${esc(e.key)}" transform="translate(${c.mx.toFixed(1)} ${c.my.toFixed(1)})" style="pointer-events:none"><rect x="${-(labelTxt.length * 3.5 + 6).toFixed(1)}" y="-9.5" width="${(labelTxt.length * 7.0 + 12).toFixed(1)}" height="19" rx="4" fill="#0d182b" stroke="${color}" stroke-opacity="0.78" stroke-width="1"/><text text-anchor="middle" y="3.5" fill="#f0f4f9" font-size="10.5" font-family="ui-monospace,Consolas,monospace">${esc(labelTxt)}</text></g>`);
+      }
       return `<g class="twEdge${sel ? " is-sel" : ""}" data-ekey="${esc(e.key)}" data-from="${esc(e.from)}" data-to="${esc(e.to)}">
         <path class="twHit" d="${c.d}" fill="none" stroke="transparent" stroke-width="14"/>
         <path class="twLine" d="${c.d}" fill="none" stroke="${color}" stroke-opacity="${sel ? 1 : mode === "Community" ? (e.cross ? 0.92 : 0.56) : 0.88}" stroke-width="${sel ? strokeW + 1.2 : strokeW}" ${dash}/>
         ${isPay ? arrowHead(c.ex, c.ey, c.aux, c.auy, color, sel ? 10 : 8.5) : ""}
-        ${showLabel ? `<g class="twEdgeLabel" transform="translate(${c.mx.toFixed(1)} ${c.my.toFixed(1)})"><rect x="${-(labelTxt.length * 3.5 + 6).toFixed(1)}" y="-9.5" width="${(labelTxt.length * 7.0 + 12).toFixed(1)}" height="19" rx="4" fill="#0d182b" stroke="${color}" stroke-opacity="0.68" stroke-width="1"/><text text-anchor="middle" y="3.5" fill="#f0f4f9" font-size="10.5" font-family="ui-monospace,Consolas,monospace">${esc(labelTxt)}</text></g>` : ""}
       </g>`;
     }).join("");
 
@@ -340,6 +345,7 @@
       <g class="twHulls">${hullParts}</g>
       <g class="twEdges">${edgeParts}</g>
       <g class="twNodes">${nodeParts}</g>
+      <g class="twEdgeLabels">${edgeLabels.join("")}</g>
     </g>`;
   }
 
@@ -358,6 +364,7 @@
     if (!nodeKey && !edgeKey) {
       nodes.forEach(n => n.classList.remove("is-dim", "is-lit"));
       edges.forEach(e => e.classList.remove("is-dim", "is-lit"));
+      svg.querySelectorAll(".twEdgeLabel").forEach(l => l.classList.remove("is-dim"));
       return;
     }
     const litNodes = new Set();
@@ -365,11 +372,18 @@
       litNodes.add(nodeKey);
       (state.adj[nodeKey] || []).forEach(x => litNodes.add(x));
     }
+    const litEdges = new Set();
     edges.forEach(el => {
       const match = edgeKey ? el.dataset.ekey === edgeKey : (el.dataset.from === nodeKey || el.dataset.to === nodeKey);
-      if (match && edgeKey) { litNodes.add(el.dataset.from); litNodes.add(el.dataset.to); }
+      if (match) {
+        litEdges.add(el.dataset.ekey);
+        if (edgeKey) { litNodes.add(el.dataset.from); litNodes.add(el.dataset.to); }
+      }
       el.classList.toggle("is-lit", match);
       el.classList.toggle("is-dim", !match);
+    });
+    svg.querySelectorAll(".twEdgeLabel").forEach(el => {
+      el.classList.toggle("is-dim", !litEdges.has(el.dataset.ekey));
     });
     nodes.forEach(el => {
       const match = litNodes.has(el.dataset.nkey);

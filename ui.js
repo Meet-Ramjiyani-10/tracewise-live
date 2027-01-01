@@ -12,7 +12,18 @@ const round=x=>Number(x.toFixed(2))
 let unspent=residuals(E).remaining
 let page='Queue',backPage='Queue',cur=db.custom?all[0]:(A.A2333||all[0]),step=0,mode='Trail',timer,idx=-1,notes={},show=40
 let filter=['',db.custom?'All accounts':'Review','','',0],current=[],linkset=[]
+const metaLine=items=>'<div class="metaLine">'+items.map((t,i)=>(i?'<span class="metaSep" aria-hidden="true">·</span>':'')+'<span>'+esc(t)+'</span>').join('')+'</div>'
 const infoTip=text=>'<span class="infoWrap"><button type="button" class="infoBtn" aria-label="Show explanation" onclick="event.stopPropagation();this.parentElement.classList.toggle(\'open\')">i</button><span class="infoPop" role="tooltip">'+esc(text)+'</span></span>'
+const riskTier=a=>a.score>=75?'high':a.alert?'mid':'low'
+function statusCell(a){
+ const st=notes[a.id]?.status
+ if(st){
+  const cls=st==='Close'?'is-low':st==='Request records'?'is-mid':'is-high'
+  return '<span class="statusLabel '+cls+'"><i class="statusDot" aria-hidden="true"></i>'+esc(statusLabel(st))+'</span>'
+ }
+ const tier=riskTier(a),lbl=tier==='high'?'High':tier==='mid'?'Moderate':'Below cutoff'
+ return '<span class="statusLabel is-'+tier+'"><i class="statusDot" aria-hidden="true"></i>'+lbl+'</span>'
+}
 const tag=(s,c='')=>'<span class="tag '+c+'">'+esc(s)+'</span>'
 const btn=(t,fn,c='')=>'<button class="'+c+'" onclick="'+fn+'">'+t+'</button>'
 const kv=(k,v)=>'<div class=kv><span>'+k+'</span><strong class=nowrap>'+v+'</strong></div>'
@@ -33,7 +44,7 @@ function reason(a){
  return 'Latest transfer '+round(f.deviation)+'× prior median'
 }
 function queue(){
- const statusOpts=[['Review','Review'],['All accounts','All accounts'],['Below cutoff','Below cutoff']]
+ const statusOpts=[['Review','Review'],['High','High (≥75)'],['Moderate','Moderate'],['All accounts','All accounts'],['Below cutoff','Below cutoff']]
  const patOpts=[['','Any pattern'],['Circular flow','Circular flow'],['Split and merge','Split and merge'],['Chain','Chain'],['Rapid','Rapid trail'],['Fan-in','Fan-in'],['Fan-out','Fan-out']]
  const grpOpts=[['','All groups'],...db.communities.map((_,i)=>['C'+i,'C'+i])]
  const sharedDevs=new Set(all.filter(a=>a.peers.length).flatMap(a=>a.devices)).size
@@ -53,7 +64,10 @@ function reset(){sortDesk='risk';filter=['',db.custom?'All accounts':'Review',''
 let matches=[],searchTimer,kbIdx=-1
 function debouncedRefresh(){clearTimeout(searchTimer);searchTimer=setTimeout(refreshRows,120)}
 function refreshRows(){
- matches=all.filter(a=>a.id.toLowerCase().includes(filter[0].toLowerCase())&&(filter[1]==='All accounts'||a.alert===(filter[1]==='Review'))&&(!filter[2]||a.tags.includes(filter[2]))&&(!filter[3]||filter[3]==='C'+a.group)&&a.score>=filter[4])
+ matches=all.filter(a=>{
+  const stOk=filter[1]==='All accounts'||(filter[1]==='Review'?a.alert:filter[1]==='High'?a.score>=75:filter[1]==='Moderate'?(a.alert&&a.score<75):!a.alert)
+  return a.id.toLowerCase().includes(filter[0].toLowerCase())&&stOk&&(!filter[2]||a.tags.includes(filter[2]))&&(!filter[3]||filter[3]==='C'+a.group)&&a.score>=filter[4]
+ })
  // Break ties between equal displayed scores (e.g. 98.5) by money not yet moved (estimate), then incoming.
  if(sortDesk==='coverage')matches=diversify(matches)
  else if(sortDesk==='risk')matches.sort((a,b)=>(Number(b.score.toFixed(1))-Number(a.score.toFixed(1)))||(deskOrder(b).held-deskOrder(a).held)||(deskOrder(b).in-deskOrder(a).in)||a.id.localeCompare(b.id))
@@ -65,17 +79,15 @@ function refreshRows(){
   return
  }
  const body=matches.slice(0,show).map(a=>{
-  const st=notes[a.id]?.status
-  const lbl=st?statusLabel(st):(a.alert?'Review':'Below cutoff')
-  const cls=st==='Close'?'info':st==='Request records'?'caution':st==='Escalate'?'hot':(a.alert?'hot':'')
-  const barCls=a.score>=75?'':(a.alert?'mid':'low')
+  const tier=riskTier(a),txtCls=tier==='high'?'red':tier==='mid'?'amber':'sea',barCls=tier==='high'?'':(tier==='mid'?'mid':'low')
   const rTxt=reason(a)
-  return tr([esc(a.id),'<span class="nowrap"><b class="'+(a.alert?'red':'sea')+'">'+a.score.toFixed(1)+'</b><span class=track><i class="'+barCls+'" style="width:'+a.score+'%"></i></span></span>',badges(a,2),'<span title="'+esc(rTxt)+'">'+esc(rTxt)+'</span>','<span class="mono">'+usd(deskOrder(a).in)+'</span>','<span class="mono">'+usd(deskOrder(a).held)+'</span>',tag(lbl,cls),'→'],a.id)
+  return tr([esc(a.id),'<span class="nowrap"><b class="'+txtCls+'">'+a.score.toFixed(1)+'</b><span class=track><i class="'+barCls+'" style="width:'+a.score+'%"></i></span></span>',badges(a,2),'<span title="'+esc(rTxt)+'">'+esc(rTxt)+'</span>','<span class="mono">'+usd(deskOrder(a).in)+'</span>','<span class="mono">'+usd(deskOrder(a).held)+'</span>',statusCell(a),'→'],a.id)
  })
  const hdrs=['Account','<span class="numCol">Risk / 100</span>','Signals','Reason to inspect','Incoming','Not yet moved (estimate)','Status','']
  $('rows').innerHTML=table(hdrs,body)+(matches.length>show?'<div class="k">'+btn('Show more ('+(matches.length-show)+' remaining)','show+=40;refreshRows()')+'</div>':'')
  $('rows').querySelectorAll('th:nth-child(2),td:nth-child(2),th:nth-child(5),td:nth-child(5),th:nth-child(6),td:nth-child(6)').forEach(el=>el.classList.add('numCol'))
  $('rows').querySelectorAll('td:nth-child(4)').forEach(el=>el.classList.add('reasonCell'))
+ animateListRows()
 }
 function openTop(){if(matches.length)inspect(matches[0].id)}
 function inspect(id){if(page!=='Case')backPage=page;laneMode=true;cur=A[id];mode='Trail';go('Case')}
@@ -145,7 +157,7 @@ function caseview(){
  '<div id="positions"></div>'+hopStrip(current)+inlineFundsCard()+
  '<div class="summaryBox"><div class=between><h3>Automatic case summary</h3><div class=row><small id=copyHint role=status></small>'+btn('Copy summary','copySummary()')+'</div></div><p>'+esc(summary())+'</p></div>'+
  '<div class="panel gap"><div class="between k"><h2>Transfer evidence</h2><div class=row>'+badges(cur)+btn('All activity','historyView()')+'</div></div><div class=scroll>'+ledger(current)+'</div></div></div>'+
- '<aside class="panel pad"><div class=between><h2>'+esc(cur.role)+'</h2>'+headTag+'</div><b>'+cur.score.toFixed(2)+' / 100 · cutoff '+db.threshold.toFixed(2)+'</b>'+deskEvidence()+
+ '<aside class="panel pad"><div class=between><h2>'+esc(cur.role)+'</h2>'+headTag+'</div><div class="scoreMeter"><div class="between"><b class="'+(cur.alert?'red':'sea')+'" style="font-size:19px">'+cur.score.toFixed(2)+' <small style="display:inline">/ 100</small></b><small>Cutoff '+db.threshold.toFixed(2)+'</small></div><div class="scoreTrack" role="img" aria-label="Score '+cur.score.toFixed(2)+' against cutoff '+db.threshold.toFixed(2)+'"><div class="scoreFill'+(cur.alert?' hotFill':'')+'" style="width:'+Math.max(2,Math.min(100,cur.score))+'%"></div><div class="cutMark" style="left:'+Math.min(100,db.threshold)+'%" title="Cutoff '+db.threshold.toFixed(2)+'"></div></div></div>'+deskEvidence()+
  '<div class="row gap">'+['Escalate','Need information','Dismiss'].map((t,i)=>btn(t,'decisionFor('+i+')',i===0&&cur.alert?'primary':'')).join(' ')+'</div><details class=gap><summary>Account statistics</summary>'+side(cur)+'</details>'+
  '<div class="line gap"><h3>Group C'+cur.group+' · '+s[0]+' accounts</h3><p>Density '+pct(s[1])+' · '+cur.cross.length+' cross-group transfers.</p><small>Louvain groups accounts by interaction frequency. Membership alone does not indicate coordination.</small></div></aside></div>'
 }
@@ -173,7 +185,7 @@ function metricsPage(){
  const seriesList=[['Behaviour',b,'series-base'],['Graph + behaviour (no device)',nd,'series-nodev'],['Graph + behaviour',m,'series-graph']].filter(([,v])=>v)
  const fpMax=Math.max(1,...Object.values(proofResults).map(v=>v.fp))
  const fpBars='<section class="panel pad gap"><h2>False alerts · seed 41 comparison (lower is better)'+infoTip('Counts legitimate accounts wrongly placed above each model validation-F1 cutoff on the 595 synthetic negatives.')+'</h2><div class="fpBars">'+Object.entries(proofResults).map(([k,v])=>'<div class="fpRow"><span>'+esc(k)+'</span><div class="fpTrack"><div class="fpFill'+(k==='Graph + behaviour'?' fpBest':'')+'" style="width:'+((v.fp/fpMax)*100).toFixed(1)+'%"></div></div><b class="numCol">'+v.fp+' FP</b></div>').join('')+'</div></section>'
- return title('Model validation','Synthetic benchmark only · Train days 1–24 · Validate 25–42 · Test 43–60 · Ring-disjoint cohorts',btn('Download metrics',"download('metrics.json',JSON.stringify(metrics),'application/json')"))+
+ return '<div class=between><div><h1>Model validation</h1>'+metaLine(['Synthetic benchmark only','Train days 1–24','Val days 25–42','Test days 43–60','Ring-disjoint cohorts'])+'</div><div class=row>'+btn('Download metrics',"download('metrics.json',JSON.stringify(metrics),'application/json')")+'</div></div>'+
  multiseedPanel()+
  proofView()+fpBars+
  '<div class="grid half gap"><div class="panel pad"><h2>Precision-recall curves · seed 41</h2><div class="row gap" style="font-size:12.5px"><span class=sea>● Graph + behaviour (full)</span><span class=amber>● No device</span><span class=muted>● Behaviour</span></div><svg class=plot viewBox="0 0 560 230" role="img" aria-label="Precision-recall curves comparing full, no-device, and behaviour models">'+[0,.25,.5,.75,1].map(x=>'<path class="gridline" d="M44 '+(200-180*x)+'H540"/><text x=2 y="'+(204-180*x)+'">'+pct(x).replace('.0','')+'</text><text x="'+(44+485*x)+'" y=224 text-anchor="middle">'+pct(x).replace('.0','')+'</text>').join('')+seriesList.map(([k,v,cls])=>'<polyline class="'+cls+'" points="'+v.curve.map(([r,p])=>(44+485*r)+','+(200-180*p)).join(' ')+'" fill="none" stroke-width="2.6" stroke-linejoin="round"/>').join('')+'</svg></div><div class="panel pad"><h2>Recall by planted scenario · seed 41</h2>'+Object.entries(metrics.scenarios).map(([k,[x,y]])=>'<div class="line between"><b>'+esc(k.toUpperCase())+'</b><span class="nowrap">'+x+' of '+y+' · '+pct(x/y)+' <span class=track><i style="background:var(--accent);width:'+(x/y*100)+'%"></i></span></span></div>').join('')+'<small class=gap>Merge accounts include feeder senders that do not themselves forward onward; consolidation hubs are detected via cumulative-inflow pass-through.</small></div></div>'+
@@ -183,7 +195,7 @@ function controls(){
  return title('Legitimate lookalikes','Archetype regression checks (not blind tests — payroll and family informed feature fixes)')+
  '<div class="grid half gap">'+Object.entries(db.controls||{}).map(([k,id])=>{
   const a=A[id],lowDrivers=a.why.filter(([,v])=>v<0).slice(0,3)
-  return '<section class="panel pad"><div class=between><h2 style="text-transform:capitalize">'+esc(k)+' · '+esc(id)+'</h2>'+tag(a.alert?'False alert':'Below cutoff',a.alert?'hot':'')+'</div><p>'+({merchant:'Unrelated customers make recurring payments.',family:'Household members share access to a device.',landlord:'The same tenants make repeated payments.',payroll:'A business distributes salaries to employees.'})[k]+'</p><div class="scoreMeter"><div class="between"><b class="'+(a.alert?'red':'sea')+'">'+a.score.toFixed(2)+' <small style="display:inline">/ 100</small></b><small>Cutoff '+db.threshold.toFixed(2)+'</small></div><div class="scoreTrack" role="img" aria-label="'+a.score.toFixed(2)+' against cutoff '+db.threshold.toFixed(2)+'"><div class="scoreFill'+(a.alert?' hotFill':'')+'" style="width:'+Math.max(2,Math.min(100,a.score))+'%"></div><div class="cutMark" style="left:'+Math.min(100,db.threshold)+'%"></div></div></div>'+kv('Observed signal',esc(a.tags.map(t=>t==='Rapid'?'Rapid trail':t).join(' / ')||'Routine activity'))+(lowDrivers.length?'<div class=drivers><h3>Why below cutoff (log odds)</h3>'+lowDrivers.map(([f,v])=>'<div class=kv><span>'+esc(names[f]||f)+'</span><b class=sea>'+v.toFixed(2)+'</b></div>').join('')+'</div>':'')+'<p class=gap>'+btn('Check evidence →',"inspect('"+esc(id)+"')")+'</p></section>'
+  return '<section class="panel pad spotlight"><div class=between><h2 style="text-transform:capitalize">'+esc(k)+' · '+esc(id)+'</h2>'+tag(a.alert?'False alert':'Below cutoff',a.alert?'hot':'')+'</div><p>'+({merchant:'Unrelated customers make recurring payments.',family:'Household members share access to a device.',landlord:'The same tenants make repeated payments.',payroll:'A business distributes salaries to employees.'})[k]+'</p><div class="scoreMeter"><div class="between"><b class="'+(a.alert?'red':'sea')+'">'+a.score.toFixed(2)+' <small style="display:inline">/ 100</small></b><small>Cutoff '+db.threshold.toFixed(2)+'</small></div><div class="scoreTrack" role="img" aria-label="'+a.score.toFixed(2)+' against cutoff '+db.threshold.toFixed(2)+'"><div class="scoreFill'+(a.alert?' hotFill':'')+'" style="width:'+Math.max(2,Math.min(100,a.score))+'%"></div><div class="cutMark" style="left:'+Math.min(100,db.threshold)+'%"></div></div></div>'+kv('Observed signal',esc(a.tags.map(t=>t==='Rapid'?'Rapid trail':t).join(' / ')||'Routine activity'))+(lowDrivers.length?'<div class=drivers><h3>Why below cutoff (log odds)</h3>'+lowDrivers.map(([f,v])=>'<div class=kv><span>'+esc(names[f]||f)+'</span><b class=sea>'+v.toFixed(2)+'</b></div>').join('')+'</div>':'')+'<p class=gap>'+btn('Check evidence →',"inspect('"+esc(id)+"')")+'</p></section>'
  }).join('')+'</div>'
 }
 function funding(){
@@ -207,13 +219,41 @@ function go(p){
  if(p==='Funding'){inspect(cur.id);setTimeout(()=>$('fundsSection')?.scrollIntoView({behavior:'smooth'}),40);return}
  clearTimeout(searchTimer);clearInterval(timer);timer=null;page=p
  $('source').textContent=db.custom?'Imported · synthetic':'Synthetic / local'
- $('nav').innerHTML=Object.keys(views).filter(k=>k!=='Case').map(k=>{const active=k===(p==='Case'?(views[backPage]?backPage:'Queue'):p);return '<button class="'+(active?'on':'')+'" '+(active?'aria-current="page"':'')+' onclick="go(\''+k+'\')">'+(({Controls:'Legitimate lookalikes'})[k]||k)+'</button>'}).join('')
+ const navKeys=Object.keys(views).filter(k=>k!=='Case')
+ const primaryOrder=['Queue','Cases','Controls','Changes'].filter(k=>navKeys.includes(k))
+ const supportOrder=['Validation','Data'].filter(k=>navKeys.includes(k))
+ const renderTab=k=>{const active=k===(p==='Case'?(views[backPage]?backPage:'Queue'):p);return '<button class="'+(active?'on':'')+'" '+(active?'aria-current="page"':'')+' onclick="go(\''+k+'\')">'+(({Controls:'Legitimate lookalikes'})[k]||k)+'</button>'}
+ $('nav').innerHTML=primaryOrder.map(renderTab).join('')+(supportOrder.length?'<span class="navSep" aria-hidden="true"></span>':'')+supportOrder.map(renderTab).join('')
  $('main').innerHTML=(db.truncated?'<p class=notice>Search limit reached. Some paths may be missing.</p>':'')+(db.change?'<div class="notice">What-if scenario · '+esc(db.change.tx)+' excluded · Use Restore original to undo</div>':'')+views[p]()+'<footer><span><strong>Tracewise</strong> · Review support only. Verify source records before escalation.</span><span><kbd>/</kbd> search · <kbd>j</kbd>/<kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>Esc</kbd> back</span></footer>'
  if(p==='Validation')db.custom?scoreLabels():evaluateCut()
  if(p==='Queue')refreshRows()
  if(p==='Case'){paint();updateFundExplorer()}
+ runEnterMotion()
  window.scrollTo({top:0,behavior:'instant'})
 }
+const reducedMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+function animateListRows(){
+ if(reducedMotion())return
+ document.querySelectorAll('#rows tbody tr[data-id]').forEach((row,i)=>{
+  if(i>=8)return
+  row.style.setProperty('--i',String(i))
+  row.classList.add('tw-row')
+ })
+}
+function runEnterMotion(){
+ if(reducedMotion())return
+ const first=document.querySelector('#main > .between, #main > .queueHead')
+ if(first){first.classList.remove('tw-enter');void first.offsetWidth;first.classList.add('tw-enter')}
+}
+document.addEventListener('pointermove',e=>{
+ if(reducedMotion()||!window.matchMedia?.('(pointer: fine)').matches)return
+ const card=e.target.closest('.patterns button, .spotlight')
+ if(card){
+  const r=card.getBoundingClientRect()
+  card.style.setProperty('--mx',(e.clientX-r.left)+'px')
+  card.style.setProperty('--my',(e.clientY-r.top)+'px')
+ }
+})
 document.addEventListener('click',e=>{document.querySelectorAll('.infoWrap.open').forEach(w=>{if(!w.contains(e.target))w.classList.remove('open')})})
 function tour(i){
  const stages=[['Queue','Review ranked accounts (7–8 visible above the fold).'],['Case','Trace the return payment.','A2333'],['Case','Check device and beneficiary overlap.','A2333','Links'],['Case','Inspect linked-group crossovers.','A2333','Community'],['Case','Follow the split and merge.','A2342'],['Case','Check Source of funds opening-balance bounds inside the case.','A2333','Trail',true],['Controls','Inspect regression archetype checks.'],['Validation','Compare 10-seed averages (~85% P, ~70% R), no-device gap & limits.'],['Data','Review schema and measured full-pipeline timings.']]

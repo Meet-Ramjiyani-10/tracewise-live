@@ -80,7 +80,7 @@ function inlineFundsCard(){
    '<button type="button" id="fp0" onclick="setFundPreset(0)">₹0</button>'+
    '<button type="button" id="fpMid" onclick="setFundPreset('+Math.round(maxBal/2)+')">'+esc(usd(Math.round(maxBal/2)))+'</button>'+
    '<button type="button" id="fpFull" onclick="setFundPreset('+maxBal+')">'+esc(usd(maxBal))+'</button>'+
-   '<button type="button" id="fpUnk" class="active" onclick="setFundUnknown()">Unknown</button></div></div>'+
+   '<button type="button" id="fpUnk" class="warnBtn active" onclick="setFundUnknown()">Unknown</button></div></div>'+
    '<div class="fundResult"><div class="fundHead"><span class="over">'+esc(target.id)+' · '+esc(target.from)+' → '+esc(target.to)+' ('+esc(usd(maxBal))+')</span><span class="muted" id="fundScopeNote"></span></div>'+
    '<div class="fundRangeText is-unknown" id="fundRange">Withheld — balance unknown</div>'+
    '<div class="attrBar" id="attrBar" role="img" aria-label="Attribution range bar"></div>'+
@@ -151,7 +151,7 @@ function caseTitle(c){
  const times=events.map(e=>e[3]),v=events.reduce((s,e)=>s+Math.round(e[2]*100),0)/100
  return n+' accounts · '+usd(v)+' gross in '+(Math.max(...times)-Math.min(...times))+' min'
 }
-function cases(){return title('Network cases','Trails sharing transfer IDs form a case. Gross totals count each hop. Open an account to inspect its trail.')+db.cases.map(c=>'<details class="panel pad gap"><summary><b>'+esc(caseTitle(c))+'</b> · '+c.ids.length+' transfers · '+tag('Peak '+A[c.members[0]].score.toFixed(1),'info')+'</summary><p>'+c.ids.map(i=>esc(db.tx[i])).join(', ')+'</p><div class=scroll>'+table(['Account','Role','Signals','Score'],c.members.map(x=>tr([esc(x),esc(A[x].role),badges(A[x]),'<span class="nowrap">'+A[x].score.toFixed(2)+'</span>'],x)))+'</div></details>').join('')}
+function cases(){return title('Network cases','Trails sharing transfer IDs form a case. Open any account to replay its trail.')+db.cases.map(c=>{const ev=c.ids.map(i=>E[i]),times=ev.map(e=>e[3]),span=Math.max(...times)-Math.min(...times),n=new Set(ev.flatMap(e=>e.slice(0,2))).size,gross=ev.reduce((s,e)=>s+Math.round(e[2]*100),0)/100,peak=A[c.members[0]].score;return '<details class="panel pad gap spotlight"><summary><span class="caseHead"><span><b>'+esc(usd(gross))+' gross in '+span+' min</b></span><span class="metaLine" style="margin-top:0"><span>'+n+' accounts</span><span class="metaSep">·</span><span>'+c.ids.length+' transfers</span><span class="metaSep">·</span><span class="'+(peak>=db.threshold?'red':'sea')+'"><b>Peak '+peak.toFixed(2)+'</b></span></span></span></summary><div class="txChips">'+c.ids.map(i=>'<span class="txChip">'+esc(db.tx[i])+'</span>').join('')+'</div><div class="scroll gap">'+table(['Account','Role','Signals','Score'],c.members.map(x=>tr([esc(x),esc(A[x].role),badges(A[x],2),'<span class="numCol"><b class="'+(A[x].alert?'red':'sea')+'">'+A[x].score.toFixed(2)+'</b></span>'],x)))+'</div></details>'}).join('')}
 function influence(a){
  const d=new Map()
  for(const i of a.ids){const [x,y]=E[i],b=x===a.id?y:x;if(!d.has(b))d.set(b,[]);d.get(b).push(i)}
@@ -159,7 +159,7 @@ function influence(a){
  linkset=a.ids.map(i=>E[i])
  const rows=[...d].map(([b,ids])=>{const f=A[b].f,seed=f.cycle>=3||(f.hops>=3&&f.passThrough>=0.8)||(f.fanOut>=3&&f.passThrough>=0.8),w=ids.length/a.ids.length;return [b,ids,w,seed?12*w:0]}).sort((x,y)=>y[3]-x[3])
  const delta=(a.score-a.without)
- return '<div class=pad><h2>Feature sensitivity · one-hop propagation</h2><p>Score '+a.score.toFixed(2)+' → '+a.without.toFixed(2)+' with propagation set to zero (delta '+(delta>=0?'−':'+')+Math.abs(delta).toFixed(2)+' pts; '+((a.without>=db.threshold)!=a.alert?'crosses':'does not cross')+' cutoff '+db.threshold.toFixed(2)+'). Monotonic constraints prevent propagation from lowering risk.</p><p>Raw feature '+a.f.propagation+' / 12. High-degree hub neighbours are damped to 25% weight. TreeSHAP effects are separate log odds.</p><div class=scroll>'+table(['Neighbour','Transfer IDs','Weight','Units'],rows.map(([b,ids,w,u])=>tr([esc(b),ids.map(i=>esc(db.tx[i])).join(', '),pct(w),'<span class="nowrap">'+u.toFixed(3)+' <progress max="12" value="'+u+'"></progress></span>'],b)))+'</div></div>'
+ return '<div class=pad><h2>Feature sensitivity · one-hop propagation'+infoTip('Sets only the one-hop propagation input to zero while leaving all other features fixed. Monotonic constraints ensure propagation never lowers risk.')+'</h2><p>Score '+a.score.toFixed(2)+' → '+a.without.toFixed(2)+' with propagation set to zero (delta '+(delta>=0?'−':'+')+Math.abs(delta).toFixed(2)+' pts; '+((a.without>=db.threshold)!=a.alert?'crosses':'does not cross')+' cutoff '+db.threshold.toFixed(2)+').</p><p>Raw feature '+a.f.propagation+' / 12. High-degree hub neighbours are damped to 25% weight. TreeSHAP effects are separate log odds.</p><div class=scroll>'+table(['Neighbour','Transfer IDs','Weight','Units'],rows.map(([b,ids,w,u])=>tr([esc(b),ids.map(i=>esc(db.tx[i])).join(', '),pct(w),'<span class="nowrap">'+u.toFixed(3)+' <progress max="12" value="'+u+'"></progress></span>'],b)))+'</div></div>'
 }
 let cutoff=null
 function evaluation(){

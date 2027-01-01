@@ -628,3 +628,44 @@ kbd {
   .pipeStrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fpRow { grid-template-columns: 140px minmax(0, 1fr) 64px; }
 }
+
+/* === Additional Nirbhay UI parity: nav indicator, navSep, metaLine, spotlight, motion, caseHead, flowStrip === */
+header nav button::after {
+  content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px;
+  background: #4fd1c5; border-radius: 2px 2px 0 0;
+  transform: scaleX(0); transform-origin: center; transition: transform 200ms var(--ease);
+}
+header nav button.on { box-shadow: none; }
+header nav button.on::after { transform: scaleX(1); }
+.navSep { width: 1px; height: 18px; background: rgba(255, 255, 255, 0.16); margin: 0 6px; flex-shrink: 0; align-self: center; }
+
+.metaLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; font-size: 12px; color: var(--soft); }
+.metaLine .metaSep { color: var(--edge-strong); user-select: none; }
+.caseHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.evalPanel { overflow: visible; }
+.controlRow { display: flex; align-items: center; gap: 12px; margin: 10px 0; padding: 6px 0; }
+.flowStrip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--soft); }
+.fundPresets button.warnBtn.active { background: #d49622; border-color: #d49622; color: #1a1204; }
+.twEdgeLabel { transition: opacity 140ms var(--ease); }
+.twEdgeLabel.is-dim { opacity: 0.14; }
+
+.panel { transition: background-color 220ms var(--ease), border-color 220ms var(--ease), box-shadow 140ms var(--ease); }
+.tag { transition: background-color 200ms var(--ease), color 200ms var(--ease); }
+.patterns button, .spotlight { position: relative; overflow: hidden; isolation: isolate; }
+.patterns button::before, .spotlight::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
+  transition: opacity 180ms var(--ease);
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--accent) 9%, transparent), transparent 65%);
+}
+:root[data-theme="dark"] .spotlight::before {
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.032), rgba(79, 209, 197, 0.022) 38%, transparent 74%);
+}
+.patterns button:hover, .spotlight:hover { border-color: color-mix(in srgb, var(--accent) 32%, var(--edge)); }
+.patterns button:hover::before, .spotlight:hover::before { opacity: 1; }
+
+@keyframes tw-fade-up { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes tw-bar-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.tw-enter { animation: tw-fade-up 180ms var(--ease) both; }
+#rows tbody tr[data-id].tw-row { animation: tw-fade-up 160ms var(--ease) both; animation-delay: calc(var(--i, 0) * 18ms); }
+.track i, .scoreFill, .fpFill { transform-origin: left center; animation: tw-bar-in 320ms var(--ease) both; }
+dialog[open] { animation: tw-fade-up 180ms var(--ease) both; }
