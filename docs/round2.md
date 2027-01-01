@@ -1,22 +1,20 @@
-# Tracewise | Round 2 demonstration and evidence
+# Tracewise | Round 2 demonstration, benchmarks and limits
 
-Use only synthetic data. The organizers clarified that no common graph will be supplied. FZ-2 needs the analyst workflow, correct negative example and measured errors. FT-04 additionally asks for community detection, circular paths, multi-hop tracing and risk propagation. All are represented in this build.
+Use only synthetic data. Incursion clarified that no organizer common graph will be supplied. Evaluation labels stay strictly separate from scoring inputs.
 
-## Four-minute recording
+## Four-minute demo script
 
-- 0:00–0:30 Open Data and the held-out synthetic queue. Show the date range and account count. Mention that labels are separate from scoring. Use Try a case to load the eight-transfer synthetic CSV, inspect its loop and restore sample. The tiny example is a missed alert, not a successful prediction.
-- 0:30–1:20 Open A2333. Replay, show Linked entities and Community. Four transfers in eight minutes with a shared device justify review. The rapid trail describes the network. A2333 itself did not immediately forward a credit.
-- 1:20–2:05 Evidence lab → Rebuild timeline. The first large transfer crosses the cutoff before the return. Remove the closing payment and check whether the score still warrants review. Use Source of funds to show why missing balances prevent attribution. Show the automated summary and GraphML export.
-- 2:05–2:40 Open A2342. A credit of ₹21,675 precedes three branches totalling ₹21,241.50. ₹20,591.25 converges at A2346. These are gross movements, not verified proceeds. Open Influence for the one-hop sensitivity test.
-- 2:40–3:05 Legitimate lookalikes → merchant A2573. Show the known synthetic negative and its low score. One example does not measure all false alerts.
-- 3:05–4:00 Validation. Explain precision, recall, false alerts, the two rankings, failed IBM transfer and stress-test results. A human decides. Demonstrate the stress import last as it replaces unsaved session notes.
+1. **0:00–0:25 — Problem & Data:** Open `Data` and `Queue`. Mention synthetic INR cohorts, ring-disjoint splits, no login required, and that alerts prioritise review rather than prove wrongdoing.
+2. **0:25–0:50 — Try a case:** Click **Try a case** (`challenge.csv`) to prove live upload scoring flags the 3-account loop (`001`, `02`, `03`), then **Challenge evidence** → exclude `T2` to watch the loop vanish. Click **Restore sample**.
+3. **0:50–1:30 — `A2333` circular flow:** Open `A2333` from `Queue` (note breadcrumb `Queue / A2333`). Show plain-language **Automatic case summary**, **Money Trail** (`Time scale` toggle + **Replay**), **Why flagged** next to **What could explain it**, **Linked entities**, **Community**, **Influence** (0/667 non-monotonic!), and active-view **GraphML** export.
+4. **1:30–2:10 — Evidence lab (batched past-only replay):** Click **Evidence lab** → **Rebuild timeline**. Highlight that `A2333` stays at **0.58** after the first ₹10,000 transfer, climbs to **20.70** at hop 2, and jumps to **88.24** at hop 3 — **zero single-transfer peak shortcut**. Click **No-device model** (**80.48**, still flagged without device links).
+5. **2:10–2:40 — Funding uncertainty & `A2342`:** Open **How much could be the same money?** (show refusal to guess missing opening balances + requested next records), then inspect `A2342` split-and-merge (3 branches converging at `A2346`, `passThrough = 0.98`).
+6. **2:40–3:05 — Legitimate lookalikes:** Open **Legitimate lookalikes** (`2×2` grid). All four controls (`merchant`, `payroll`, `landlord`, `family`) stay below cutoff with negative SHAP drivers shown directly on each card.
+7. **3:05–4:00 — Validation:** Show **10-seed benchmark (mean ± std)**, **seed 41 ablation** (Rules → Rules+graph → Behaviour → No-device → Full), **5 vs 8 of 15** distinct networks in 10 reviews (+60% coverage, 2 extra false alerts), decoupled **Stress tests** (`0/300` large buyers flagged), honest **IBM HI-Small** check (`1/140`, `15.69 s` end-to-end), and full-pipeline timings.
 
-## Reproduction and limits
+## Honest limitations
 
-Run python eval/stress.py to recreate the challenger, summary and mixed seed 723 CSV pair. This retrains a separate ten-feature XGBoost model with no absolute amount inputs on the original training cohort. F1 selects its own cutoff on the original validation cohort. Neither classifier trains on the stress scenarios. The challenger still uses amount ratios and amount-derived signals. This multi-feature comparison cannot isolate a single causal driver.
-
-The separate stress generator creates 500 accounts per seed (723, 881, 997), random background payments, legitimate large purchases, shared devices, payroll and refunds, six four-account loops and three five-account split/merge groups. Labels include all 39 planted participants. The paired slow version changes both timing and shared ring devices. Metrics pool predictions across seeds. These artificial patterns cannot establish performance at a bank. The frozen IBM sender proxy failed, and the challenger has not been validated against IBM. Neither score establishes intent.
-
-Queue diversification scans in descending score order, postponing trails overlapping already selected accounts. The same alerts stay available. The first ten reviews measure distinct injected groups by the selected account, using labels only after ranking. This single-cohort experiment does not establish time saved. The review threshold remains unchanged. The timeline rebuilds available minute prefixes, so simultaneous transactions are treated as a batch. Long trails show up to eight timestamps. The reference data are batch synthetic records, not a live historical decision log. Device removal isolates every transfer globally. Omission and window changes recompute all network features. No counterfactual mutates the saved record.
-
-Run python -m pytest -q, node test-fifo.js and node test-ledger.js. For a browser check install Playwright and Edge, then run python check_site.py. Use the FastAPI version for interactive evidence tests. For a flattened Gradio Space copy eval/stress.json to eval_stress.json along with the other evaluation summaries and include lab.js, challenger.json and the two stress CSV files.
+- **Slow transfers:** 16–28 min hops exceed the 10-min rapid window (`36/117` recall on stress tests).
+- **Merge feeders:** Only consolidation hubs exhibit cumulative-inflow pass-through (`4/15` merge participants alerted on seed 41); feeder senders appear in the same network trail case.
+- **External generalization:** IBM HI-Small yielded `1/140` proxy-positive detections (`34` FP, `15.69 s`). Real-bank transfer is unproven.
+- **Interactive scale:** Full pipeline runs in `1.44 s` on 40k synthetic rows and `15.69 s` on 169k daily-split IBM rows. Interactive upload is capped at 8 MB / 60,000 rows (`413` above 10 MB HTTP body).

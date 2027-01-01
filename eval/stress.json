@@ -3,62 +3,157 @@
     {
       "name": "Original holdout",
       "original": {
-        "tp": 64,
-        "fp": 30,
-        "fn": 8,
-        "tn": 565
+        "tp": 59,
+        "fp": 26,
+        "fn": 13,
+        "tn": 569
+      },
+      "no_device": {
+        "tp": 56,
+        "fp": 23,
+        "fn": 16,
+        "tn": 572
       },
       "challenger": {
-        "tp": 55,
-        "fp": 62,
-        "fn": 17,
-        "tn": 533
+        "tp": 44,
+        "fp": 14,
+        "fn": 28,
+        "tn": 581
       },
       "large": [
+        0,
         0,
         0,
         0
       ]
     },
     {
-      "name": "Mixed activity",
+      "name": "Mixed activity (fast, shared devices)",
       "original": {
-        "tp": 76,
-        "fp": 387,
-        "fn": 41,
-        "tn": 996
+        "tp": 117,
+        "fp": 1,
+        "fn": 0,
+        "tn": 1382
+      },
+      "no_device": {
+        "tp": 117,
+        "fp": 1,
+        "fn": 0,
+        "tn": 1382
       },
       "challenger": {
-        "tp": 107,
-        "fp": 9,
-        "fn": 10,
-        "tn": 1374
+        "tp": 94,
+        "fp": 0,
+        "fn": 23,
+        "tn": 1383
       },
       "large": [
-        169,
-        2,
+        0,
+        0,
+        0,
         300
-      ]
+      ],
+      "seed_recall_std": {
+        "original": 0.0,
+        "no_device": 0.0,
+        "challenger": 0.0296
+      }
+    },
+    {
+      "name": "No shared ring devices (fast)",
+      "original": {
+        "tp": 117,
+        "fp": 1,
+        "fn": 0,
+        "tn": 1382
+      },
+      "no_device": {
+        "tp": 117,
+        "fp": 1,
+        "fn": 0,
+        "tn": 1382
+      },
+      "challenger": {
+        "tp": 94,
+        "fp": 0,
+        "fn": 23,
+        "tn": 1383
+      },
+      "large": [
+        0,
+        0,
+        0,
+        300
+      ],
+      "seed_recall_std": {
+        "original": 0.0,
+        "no_device": 0.0,
+        "challenger": 0.0296
+      }
+    },
+    {
+      "name": "Slower transfers (16\u201328 min, shared devices)",
+      "original": {
+        "tp": 36,
+        "fp": 0,
+        "fn": 81,
+        "tn": 1383
+      },
+      "no_device": {
+        "tp": 36,
+        "fp": 0,
+        "fn": 81,
+        "tn": 1383
+      },
+      "challenger": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 113,
+        "tn": 1383
+      },
+      "large": [
+        0,
+        0,
+        0,
+        300
+      ],
+      "seed_recall_std": {
+        "original": 0.1026,
+        "no_device": 0.1026,
+        "challenger": 0.0296
+      }
     },
     {
       "name": "Slower transfers, no shared ring devices",
       "original": {
-        "tp": 39,
-        "fp": 257,
-        "fn": 78,
-        "tn": 1126
+        "tp": 36,
+        "fp": 0,
+        "fn": 81,
+        "tn": 1383
+      },
+      "no_device": {
+        "tp": 36,
+        "fp": 0,
+        "fn": 81,
+        "tn": 1383
       },
       "challenger": {
-        "tp": 10,
-        "fp": 11,
-        "fn": 107,
-        "tn": 1372
+        "tp": 4,
+        "fp": 0,
+        "fn": 113,
+        "tn": 1383
       },
       "large": [
-        118,
-        2,
+        0,
+        0,
+        0,
         300
-      ]
+      ],
+      "seed_recall_std": {
+        "original": 0.1026,
+        "no_device": 0.1026,
+        "challenger": 0.0296
+      }
     }
   ],
   "features": [
@@ -73,7 +168,34 @@
     "hops",
     "propagation"
   ],
-  "threshold": 0.2224263846874237,
+  "threshold": 0.8361566662788391,
+  "nodev_threshold": 0.36943209171295166,
+  "control_scores": {
+    "family": {
+      "id": "A2576",
+      "current": 1.21,
+      "no_device": 0.75,
+      "challenger": 1.48
+    },
+    "landlord": {
+      "id": "A2575",
+      "current": 7.39,
+      "no_device": 9.17,
+      "challenger": 9.47
+    },
+    "merchant": {
+      "id": "A2573",
+      "current": 4.38,
+      "no_device": 6.64,
+      "challenger": 4.05
+    },
+    "payroll": {
+      "id": "A2574",
+      "current": 4.38,
+      "no_device": 6.03,
+      "challenger": 3.87
+    }
+  },
   "groups": {
     "A2333": "2-0",
     "A2334": "2-0",

@@ -1,4 +1,4 @@
-let laneMode=true,sortDesk='risk',focusTx=null
+let laneMode=true,timeScale=false,sortDesk='risk',focusTx=null
 const fifoCache=new Map()
 function holding(i){
  if(!fifoCache.has(i)){
@@ -7,50 +7,74 @@ function holding(i){
  }
  return fifoCache.get(i)
 }
+function statusLabel(s){
+ return ({'Request records':'Need information',Close:'Dismissed'})[s]||s
+}
 function explainSides(a){
+ if(a.reasons&&a.counter_evidence){
+  return {
+   support:a.reasons.map(r=>r.text+(r.tx_ids?.length?' ('+r.tx_ids.slice(0,4).join(', ')+(r.tx_ids.length>4?'…':'')+')':'')),
+   against:a.counter_evidence.map(c=>c.text),
+  }
+ }
  const ids=a.ids,outs=ids.filter(i=>E[i][0]===a.id)
  const repeat=outs.length-new Set(outs.map(i=>E[i][1])).size
  const support=[reason(a)],against=[]
- if(a.tags.includes('Rapid')&&a.f.passThrough===0)support.push('Rapid movement occurs along the trail. This account did not itself forward a credit within ten minutes.')
- if(a.peers.length)support.push(a.peers.length+' other sender(s) share a device. Ownership is unverified.')
+ if(a.tags.includes('Rapid')&&a.f.passThrough<0.8)support.push('Rapid movement occurs along the trail. This account itself had lower direct pass-through within ten minutes.')
+ if(a.peers.length)support.push(a.peers.length+' other sender(s) share a recorded device. Ownership is unverified.')
  if(repeat)against.push(repeat+' of '+outs.length+' outgoing payments revisit a recipient. Check for recurring business.')
  if(!a.f.cycle)against.push('No closed loop found in the bounded search.')
- if(a.f.passThrough<0.5&&!a.tags.includes('Rapid'))against.push('For this account, no next debit within 10 minutes reached half the preceding credit.')
+ if(a.f.passThrough<0.5)against.push('Matched account-level pass-through stayed below 50% within 10 minutes.')
  if(a.peers.length)against.push('Shared access could reflect a household or workplace.')
  if(!against.length)against.push('No strong counter-signal identified. Check for reversals and linked refund records.')
  return {support,against}
 }
 function balanceView(){
  const i=focusTx,[a,b,v]=E[i],list=holding(i)
- return '<div class="reach"><div class="between"><h3>Reachable funds · FIFO estimate</h3><select aria-label="Starting transfer" onchange="focusTx=+this.value;paint()">'+current.map(k=>'<option value="'+k+'" '+(k===i?'selected':'')+'>'+db.tx[k]+' · '+usd(E[k][2])+'</option>').join('')+'</select></div>'+
- '<p>Of '+usd(v)+' sent by '+a+', <b>'+usd(unspent[i])+'</b> remains unforwarded at '+b+' at ledger end.</p>'+
- '<div class="row">'+list.slice(0,10).map(([id,x])=>btn(id+' · '+usd(x),"inspect('"+id+"')")).join('')+'</div><small>Final locations including onward hops'+(list.length>10?' · first 10 of '+list.length:'')+'. Oldest observed credits spent first. Unobserved funds cover shortfalls. Ties use file order. These are allocations, not recoverable balances or proof of origin.</small></div>'
+ const priorHint=list.length&&a!==b?' Earlier credits at intermediaries can absorb outgoing debits under FIFO.':''
+ return '<div class="reach"><div class="between"><h3>Reachable funds · FIFO estimate</h3><select aria-label="Starting transfer" onchange="focusTx=+this.value;paint()">'+current.map(k=>'<option value="'+k+'" '+(k===i?'selected':'')+'>'+esc(db.tx[k])+' · '+esc(usd(E[k][2]))+'</option>').join('')+'</select></div>'+
+ '<p>Of '+esc(usd(v))+' sent by '+esc(a)+', <b>'+esc(usd(unspent[i]))+'</b> remains unforwarded at '+esc(b)+' at ledger end.'+priorHint+'</p>'+
+ '<div class="row">'+list.slice(0,10).map(([id,x])=>btn(esc(id)+' · '+esc(usd(x)),"inspect('"+esc(id)+"')")).join('')+'</div><small>Heuristic lot allocation (oldest observed credits first) — distinct from the exact min–max bounds solver. Cannot establish ownership or recoverability.'+(list.length>10?' Showing first 10 of '+list.length+'.':'')+'</small></div>'
 }
 function deskEvidence(){
  const {support,against}=explainSides(cur)
- return modelEvidence(cur)+'<div class="evidencePair"><section><h3>Observed activity</h3>'+support.map(t=>'<p>'+t+'</p>').join('')+'<small>Trail IDs · '+current.slice(0,8).map(i=>db.tx[i]).join(', ')+'</small></section><section><h3>What could explain it</h3>'+against.map(t=>'<p>'+t+'</p>').join('')+'</section></div>'
+ return modelEvidence(cur)+'<div class="evidencePair"><section class="ev-for"><h3>Why flagged / observed</h3>'+support.map(t=>'<p>'+esc(t)+'</p>').join('')+'<small>Trail IDs · '+current.slice(0,8).map(i=>esc(db.tx[i])).join(', ')+'</small></section><section class="ev-against"><h3>What could explain it</h3>'+against.map(t=>'<p>'+esc(t)+'</p>').join('')+'</section></div>'
 }
 function laneChart(){
  const ids=current,shown=ids.slice(0,step),accounts=[...new Set(ids.flatMap(i=>E[i].slice(0,2)))]
  linkset=shown.map(i=>E[i])
- const H=100+accounts.length*61,W=Math.max(710,($('plot')?.clientWidth||0)-8,160+ids.length*137)
- const y=id=>96+accounts.indexOf(id)*61
+ const leftPad=140,rightPad=128,colW=108
+ const W=Math.max(760,($('plot')?.clientWidth||0)-8,leftPad+rightPad+Math.max(1,ids.length-1)*colW)
+ const H=114+accounts.length*62
+ const y=id=>100+accounts.indexOf(id)*62
  const max=Math.max(...ids.map(i=>E[i][2]))
- let parts=['<svg role="group" aria-label="Payments in chronological order" width="'+W+'" height="'+H+'">']
+ const tMin=E[ids[0]][3],tMax=E[ids.at(-1)][3],tSpan=Math.max(1,tMax-tMin)
+ const xAt=(j,t)=>{
+  if(!timeScale||ids.length<=1||tMax===tMin)return leftPad+j*(W-leftPad-rightPad)/Math.max(1,ids.length-1)
+  return leftPad+((t-tMin)/tSpan)*(W-leftPad-rightPad)
+ }
+ const parts=['<svg role="group" aria-label="Payments in chronological order" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'">']
  accounts.forEach(id=>{
-  const Y=y(id)
-  parts.push('<path d="M118 '+Y+'H'+(W-12)+'" stroke="#c7d5df" stroke-dasharray="4 4"/><g data-id="'+id+'" tabindex="0" role="button"><title>Open '+id+'</title><rect x="10" y="'+(Y-16)+'" width="99" height="32" rx="4" fill="'+(id===cur.id?'#12364a':'#e4edf2')+'"/><text x="59" y="'+(Y+5)+'" text-anchor="middle" fill="'+(id===cur.id?'white':'#14213d')+'">'+esc(id.length>11?id.slice(0,9)+'…':id)+'</text></g>')
+  const Y=y(id),active=id===cur.id
+  const lbl=id.length>11?id.slice(0,9)+'…':id
+  parts.push('<path d="M118 '+Y+'H'+(W-18)+'" class="lane-grid"/><g data-id="'+esc(id)+'" tabindex="0" role="button" aria-label="Open account '+esc(id)+'"><title>Open '+esc(id)+'</title><rect x="10" y="'+(Y-16)+'" width="99" height="32" rx="4" class="'+(active?'lane-node-active':'lane-node')+'"/><text x="59" y="'+(Y+5)+'" text-anchor="middle" class="'+(active?'lane-node-active-ink':'lane-node-ink')+'">'+esc(lbl)+'</text></g>')
  })
+ // Keep x positions slightly separated if simultaneous events overlap in timeScale mode.
+ let lastX=-999
  shown.forEach((i,j)=>{
-  const [a,b,v,t]=E[i],x=158+j*(W-237)/Math.max(1,ids.length-1),y1=y(a),y2=y(b),s=Math.sign(y2-y1)
-  const color=i===focusTx?'#006b64':'#345979',tip=db.tx[i]+' · '+a+' → '+b+' · '+usd(v)+' · '+fmt(t)
+  const [a,b,v,t]=E[i]
+  let x=xAt(j,t)
+  if(timeScale&&x-lastX<48)x=lastX+48
+  lastX=x
+  const y1=y(a),y2=y(b),s=Math.sign(y2-y1)||1,isFocus=i===focusTx
+  const tip=esc(db.tx[i]+' · '+a+' → '+b+' · '+usd(v)+' · '+fmt(t))
   const prev=E[shown[j-1]]
   const gap=prev?t-prev[3]:0
-  const ratio=prev&&gap>0&&prev[1]===a?' · '+Math.round(100*v/prev[2])+'%':''
-  if(prev)parts.push('<text x="'+x+'" y="65" text-anchor="middle" class="gapLabel">+'+gap+' min'+ratio+'</text>')
-  parts.push('<g tabindex="0" role="button" data-id="'+b+'" aria-label="'+tip+'"><title>'+tip+'</title><text x="'+x+'" y="25" text-anchor="middle">'+fmt(t).split(' · ').join(' / ')+'</text><text fill="#52687b" x="'+x+'" y="45" text-anchor="middle">'+db.tx[i].slice(0,12)+'</text><line x1="'+x+'" x2="'+x+'" y1="'+y1+'" y2="'+(y2-s*9)+'" stroke="'+color+'" stroke-width="'+(2+6*Math.sqrt(v/max))+'"/><circle cx="'+x+'" cy="'+y1+'" r="5" fill="'+color+'"/><path d="M'+x+' '+y2+'l-9 '+(-s*14)+'h18Z" fill="'+color+'"/><text x="'+(x+11)+'" y="'+((y1+y2)/2+5)+'" fill="'+color+'" style="paint-order:stroke;stroke:white;stroke-width:4;font-weight:700">'+usd(v)+'</text></g>')
+  const ratio=prev&&prev[1]===a&&prev[2]>0?' · '+Math.round(100*v/prev[2])+'%':''
+  if(prev)parts.push('<text x="'+x+'" y="66" text-anchor="middle" class="gapLabel">+'+gap+' min'+ratio+'</text>')
+  parts.push('<g tabindex="0" role="button" data-id="'+esc(b)+'" aria-label="'+tip+'"><title>'+tip+'</title><text x="'+x+'" y="24" text-anchor="middle" class="lane-time">'+esc(fmt(t).split(' · ').join(' / '))+'</text><text x="'+x+'" y="44" text-anchor="middle" class="lane-tx">'+esc(db.tx[i].slice(0,12))+'</text><line x1="'+x+'" x2="'+x+'" y1="'+y1+'" y2="'+(y2-s*9)+'" class="'+(isFocus?'lane-edge-focus':'lane-edge')+'" stroke-width="'+(2+5.5*Math.sqrt(v/max))+'"/><circle cx="'+x+'" cy="'+y1+'" r="4.5" class="'+(isFocus?'lane-edge-focus-fill':'lane-edge-fill')+'"/><path d="M'+x+' '+y2+'l-8 '+(-s*13)+'h16Z" class="'+(isFocus?'lane-edge-focus-fill':'lane-edge-fill')+'"/><text x="'+(x+11)+'" y="'+((y1+y2)/2+5)+'" class="'+(isFocus?'lane-amt-focus':'lane-amt')+'">'+esc(usd(v))+'</text></g>')
  })
- return '<div class="laneBox">'+parts.join('')+'</svg></div><small class="laneKey">Gaps from previous transfer · % forwarded compares the next linked debit with the preceding credit. Amount ratio only, origin unknown. Select a recipient to open its case.</small>'
+ return '<div class="laneBox">'+parts.join('')+'</svg></div><small class="laneKey">'+(timeScale?'Horizontal axis proportional to elapsed time (minimum separation applied for simultaneous events). ':'Equal horizontal spacing by transfer sequence. Switch to Time scale for elapsed intervals. ')+'Amount ratio compares linked consecutive hops only; origin unknown. Select a node or arrow to inspect that account.</small>'
 }
 function deskSort(){
  return '<label>Sort <select aria-label="Queue order" onchange="sortDesk=this.value;refreshRows()"><option value="risk">Risk first</option><option value="coverage" '+(sortDesk==='coverage'?'selected':'')+'>Distinct trails first</option><option value="held" '+(sortDesk==='held'?'selected':'')+'>Unforwarded first</option><option value="in" '+(sortDesk==='in'?'selected':'')+'>Incoming first</option></select></label>'
@@ -62,7 +86,20 @@ function deskOrder(a){
  }
  return a.totals
 }
+function multiseedPanel(){
+ if(!multiseed?.summary)return ''
+ const rows=Object.entries(multiseed.summary).map(([name,s])=>tr([
+  esc(name),
+  '<span class="nowrap">'+pct(s.precision.mean)+' ± '+pct(s.precision.std)+'</span>',
+  '<span class="nowrap">'+pct(s.recall.mean)+' ± '+pct(s.recall.std)+'</span>',
+  '<span class="nowrap">'+pct(s.far.mean)+' ± '+pct(s.far.std)+'</span>',
+  '<span class="nowrap"><b>'+pct(s.f1.mean)+' ± '+pct(s.f1.std)+'</b></span>',
+  '<span class="nowrap">'+s.auc.mean.toFixed(3)+' ± '+s.auc.std.toFixed(3)+'</span>',
+  '<span class="nowrap">'+pct(s.f1.min)+'–'+pct(s.f1.max)+'</span>',
+ ]))
+ return '<section class="panel pad gap"><h2>10-seed evaluation · mean ± std (ring-disjoint splits)</h2><p>Evaluated across '+multiseed.seeds.length+' independent seeds ('+multiseed.seeds.join(', ')+') in '+multiseed.seconds+' s total. Each seed fits on days 1–24, picks its F1 threshold on days 25–42, and evaluates unseen cohorts on days 43–60. Graph topology without device signals lifts F1 strongly with minimal gap to the full model.</p><div class=scroll>'+table(['Model','Precision','Recall','False-alert rate','F1','PR-AUC','F1 range'],rows)+'</div><small>Synthetic cohorts only. Lower threshold drift and narrow F1 range show stability across random graphs — not real-bank transfer.</small></section>'
+}
 function proofView(){
  const entries=Object.entries(proofResults)
- return '<div class="panel pad gap"><h2>Proof · same held-out accounts</h2><p>Each cutoff is chosen on validation F1. Rule thresholds use points. Learned models use scores out of 100.</p><div class=scroll>'+table(['Detector','Cutoff','Precision','Recall','False-alert rate','F1','TP','FP','FN','TN'],entries.map(([name,m])=>tr([name,name.startsWith('Rules')?m.threshold:(m.threshold*100).toFixed(2),pct(m.precision),pct(m.recall),pct(m.far),pct(m.f1),m.tp,m.fp,m.fn,m.tn])))+'</div><p>Compare false alerts and misses together. Test results are synthetic and do not estimate losses prevented.</p></div>'
+ return '<div class="panel pad gap"><h2>Ablation · seed 41 held-out cohort (667 accounts)</h2><p>Every model selects its cutoff on validation F1. Rule thresholds use points; learned models score 0–100. Compare false alerts, misses, and PR-AUC side by side.</p><div class=scroll>'+table(['Detector','Cutoff','Precision','Recall','False-alert rate','F1','PR-AUC','TP','FP','FN','TN'],entries.map(([name,m])=>tr([esc(name),name.startsWith('Rules')?m.threshold:(m.threshold*100).toFixed(2),pct(m.precision),pct(m.recall),pct(m.far),pct(m.f1),m.auc!=null?m.auc.toFixed(3):'—',m.tp,m.fp,m.fn,m.tn])))+'</div></div>'
 }

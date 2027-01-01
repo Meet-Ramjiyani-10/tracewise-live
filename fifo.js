@@ -5,7 +5,9 @@ function residuals(events, seed=-1){
   return queues.get(id)
  }
  for(let i=0;i<events.length;i++){
-  const [a,b,value]=events[i], debit=get(a),credit=get(b)
+  const [a,b,value]=events[i]
+  if(!Number.isFinite(value)||value<=0)throw new Error('FIFO requires finite positive amounts.')
+  const debit=get(a),credit=get(b)
   let due=Math.round(value*100)
   remaining.push(due)
   function push(size,tracked){

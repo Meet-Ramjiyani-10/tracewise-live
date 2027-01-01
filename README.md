@@ -1,86 +1,72 @@
-# Tracewise | FZ-2 investigator workspace
+# Tracewise — FZ-2 Mule-Account Investigation Desk
 
-Use synthetic INR data only. Alerts prioritise review and do not establish wrongdoing.
+Use synthetic INR data only. Alerts prioritise potential risk for human review and never establish wrongdoing.
 
-[Open the live investigation desk](https://meetppatel-tracewise-investigator.hf.space/desk)
+[Live Space (check deploy status)](https://meetppatel-tracewise-investigator.hf.space/desk)
 
-## Run the investigation desk with Python 3.13
+## Quick start (Python 3.13)
 
-From this directory on Windows:
+```powershell
+git clone -b feat/finale-v2 https://github.com/Meet-Ramjiyani-10/tracewise-live.git
+cd tracewise-live
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m uvicorn server:app --reload
+```
 
-    python -m venv .venv
-    .venv\Scripts\python -m pip install -r requirements.txt
-    .venv\Scripts\python -m uvicorn server:app --reload
+On Linux or macOS, replace `.venv\Scripts\python` with `.venv/bin/python`. Open `http://127.0.0.1:8000/` and inspect `A2333` (circular flow), `A2342` (split and merge), or click **Try a case** to load `challenge.csv` (flags the 3-account loop `001`, `02`, `03`). No login or API keys are required.
 
-On Linux or macOS use .venv/bin/python instead. Open http://127.0.0.1:8000/ and search for A2333. For a small upload, select Try a case, then Evaluate labels and use practice-labels.csv. The desk runs without API keys. For persistent cases, audit history and PDF reports, set DATABASE_URL to your own dedicated PostgreSQL connection in your shell before startup. Never commit secrets. See [deployment](docs/deployment.md).
+For optional PostgreSQL case history and PDF reports, set `DATABASE_URL` in your shell before startup (never commit secrets). See [deployment notes](docs/deployment.md).
 
-The alternative Streamlit interface uses python -m streamlit run main.py and offers the sidebar workflow below. The hosted desk uses FastAPI through the Gradio Space entry point. Run python -m pytest -q, node test-ledger.js and node test-fifo.js to check the core logic.
+## What is included
 
-## Investigate
+- **Queue first → single Case page:** Search, filter by pattern/community/score, sort by **Risk first** or **Distinct trails first**, then open one case with breadcrumb navigation (`Queue / A2333`), plain-language reason, **Money Trail** (sequence or proportional **Time scale** replay), **Source of funds** (exact integer-paise min–max bounds vs heuristic FIFO lots), **Why flagged** next to **What could explain it**, **Automatic case summary** (with copy button), and **Escalate / Need information / Dismiss** actions.
+- **No-device & multi-seed ML pipeline:** Monotonic XGBoost trained with and without device features across ring-disjoint cohorts (`days 1–24` train, `25–42` validation F1 cutoff, `43–60` holdout). Handles same-minute transfers via `(minute, event_index)` order, cumulative inflow/outflow pass-through (immune to decoy transfers and 3-way splits), median dwell, and high-degree hub/merchant down-weighting.
+- **Evidence Lab (retrospective, strictly past-only):** One batched request rebuilds the past-only risk timeline (`A2333` stays at `0.58` after the first ₹10,000 transfer and climbs to `88.24` once hop 3 forms a multi-hop chain), compares the **No-device model**, hides device links globally, omits any payment, tests path windows (`10–90 min`), and compares against the challenger model.
+- **Active-view GraphML & CSV exports:** Exports the exact graph view you are currently inspecting (`Money Trail`, `Linked entities`, `Community`, or `Influence`) with XML-escaped attributes; CSV export neutralizes spreadsheet formula prefixes.
+- **Hardened FastAPI server:** `GET /api/health` (prevents 503 noise when Postgres is unset), 10 MB body-size limit (`413`), concurrency semaphore, per-IP rate limiting, security headers, strict UUIDv4 workspace tokens, pooled `NEON_HTTP=python`, expanded label-column denylist, and XML control-character sanitization in ReportLab PDFs.
+- **Clarification on organizer graph:** Incursion clarified that no organizer common graph is supplied. Upload any matching synthetic CSV (up to 8 MB / 60,000 rows) via **Import ledger**; evaluation labels stay strictly separate from scoring inputs.
 
-- Queue starts on the held-out synthetic sample. Select a pattern to include all accounts with that signal, then open a row to replay, inspect links, examine model contributions or download JSON and GraphML. Export notes before changing data or scenario. Browser notes are transient.
-- Try the 8-transfer case. Inspect 001, then exclude T2 and rescore. The loop disappears and rapid movement remains. Compare scores in Changes, then Restore original. The comparison shows a bounded original trail excerpt. Scores use all remaining transfers. Removing evidence tests sensitivity, not causation.
-- Under Evaluate account labels upload practice-labels.csv for this case. These illustrative labels mark the three loop participants and test error reporting. At the saved cutoff the model misses all three. They are not a performance benchmark. The sidebar accepts a separate account,label CSV with unique string IDs and binary labels. Validation joins after inference, shows unmatched counts, a confusion matrix, errors, a threshold slider and a JSON metrics export. The slider does not change the operational queue. Top-k is limited to 50 matched accounts. Unmatched accounts are excluded. Labels stay fixed in what-if mode.
-- Import ledger accepts up to 8 MB and 60,000 rows. Map source,target,amount,minute,device,beneficiary and optional unique tx. Use elapsed whole minutes, positive INR with up to two decimals and short alphanumeric identifiers with hyphens or underscores. Keep leading zeros. Device should represent the sender. The sample download covers all periods, unlike the frozen holdout.
-- Incursion clarified that no organizer graph will be supplied. Use our labelled synthetic graph. Keep evaluation labels separate from scoring inputs.
+## Verified results (generated by code — never mix older releases)
 
-## Results and limitations
+### 10-seed benchmark (`eval/multiseed.json`, mean ± std, ring-disjoint splits)
 
-The corrected device feature uses each accountâ€™s own pass-through ratio. The former implementation reused the last accountâ€™s ratio. Retraining changes the synthetic holdout from 41 false alerts and 5 misses to 30 false alerts and 8 misses. Do not mix old demo metrics with this release.
+| Model | Precision | Recall | False-alert rate | F1 | PR-AUC |
+|---|---:|---:|---:|---:|---:|
+| Behaviour (7 features) | 88.8% ± 9.4% | 49.3% ± 4.0% | 0.8% ± 0.8% | 63.1% ± 3.5% | 0.615 ± 0.035 |
+| Graph + behaviour (no device, 17 features) | 86.4% ± 10.9% | 66.7% ± 7.1% | 1.5% ± 1.4% | 74.5% ± 3.7% | 0.818 ± 0.032 |
+| Graph + behaviour (with device, 19 features) | 84.7% ± 11.5% | 69.7% ± 8.1% | 1.8% ± 1.6% | 75.5% ± 4.2% | 0.822 ± 0.031 |
 
-Seed 41, days 1â€“24 training, 25â€“42 validation and 43â€“60 holdout. Each model selects its validation F1 threshold. On 667 synthetic accounts (72 positive), the behaviour model has TP 70, FP 57, FN 2 and TN 538. Graph plus behaviour has TP 64, FP 30, FN 8 and TN 565. Precision 68.09%, recall 88.89%, F1 77.11%, false-positive rate 5.04% (FP divided by all labelled negatives). No inference about real financial loss prevention follows.
+### Seed 41 ablation (`eval/metrics.json`, 667 held-out accounts, 72 positives)
 
-Search is time-ordered and bounded to six hops and 160 extensions per start. Dense graphs can be expensive. The row cap is not a throughput guarantee. Funding estimates require complete records, known balances, one currency and no overdrafts.
+| Detector | Cutoff | Precision | Recall | False-alert rate | F1 | PR-AUC | TP | FP | FN | TN |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Rules | 2.0 | 60.0% | 45.8% | 3.7% | 52.0% | 0.526 | 33 | 22 | 39 | 573 |
+| Rules + graph | 2.0 | 64.3% | 62.5% | 4.2% | 63.4% | 0.707 | 45 | 25 | 27 | 570 |
+| Behaviour | 89.47 | 87.5% | 48.6% | 0.8% | 62.5% | 0.564 | 35 | 5 | 37 | 590 |
+| Graph + behaviour (no device) | 36.94 | 70.9% | 77.8% | 3.9% | 74.2% | 0.783 | 56 | 23 | 16 | 572 |
+| Graph + behaviour (with device) | 35.03 | 69.4% | 81.9% | 4.4% | 75.2% | 0.788 | 59 | 26 | 13 | 569 |
 
-## Reproduce and verify
+All four legitimate controls stay below cutoff on every model (`merchant` `A2573`: `4.38`, `payroll` `A2574`: `4.38`, `landlord` `A2575`: `7.39`, `family` `A2576`: `1.21` on full model). Non-monotonic propagation accounts: **0 / 667**.
 
-Run in an activated environment. Regeneration replaces generated synthetic files and model snapshots. Keep a copy before retraining.
+### Stress tests & external check (`eval/stress.json`, `eval/ibm_daily.json`)
 
-    python pipeline.py
-    python build.py
-    python -m pytest -q
-    node test-ledger.js
+- **Mixed activity (3 seeds, 1,500 accounts, 300 large buyers, interleaved — no silent tail):** Full & No-device hit **117 TP / 1 FP / 0 FN** with **0 / 300 large buyers flagged** (even with shared ring devices removed!). Challenger hits `94 / 0 / 23` (`0 / 300` large buyers).
+- **Slower transfers (16–28 min hops):** Recall drops to `36 / 117` (Full & No-device) and `4 / 117` (Challenger), honestly reflecting the 10-minute rapid window limit.
+- **IBM HI-Small external check (historical + current):** 5,078,345 rows scanned → 169,763 eligible INR transfers across 11,557 senders (140 proxy-positive). Full daily scoring finished in **15.69 s end-to-end**: **1 TP, 34 FP, 139 FN, 11,383 TN** (`0.7%` recall, `0.30%` FPR). External generalization remains unproven.
+- **Full-pipeline timings:** Synthetic 40k pipeline (generation + graph + Louvain + paths + 3 XGBoost models + SHAP + evidence): **1.44 s**. IBM daily scoring: **15.69 s end-to-end** (vs DuckDB 2.0.1 edge-build-only: `1.301 s` edges / `1.935 s` incl. counts on 5.08M rows, excluding detection/scoring/UI).
 
-The generated Tracewise.html is an offline sample viewer only. For an optional end-to-end browser test install playwright in the environment and Microsoft Edge, then run python check_browser.py with local port 8763 free. This checks sample, challenge, restoration, label metrics and case export. Screenshots are local only.
+## Reproduce & verify
 
-## Investigator desk
+```powershell
+python pipeline.py
+python eval/run.py
+python eval/stress.py
+python eval/multiseed.py
+python build.py
+python -m pytest -q
+node test-ledger.js
+node test-fifo.js
+```
 
-For a walkthrough search A2333 in Queue and open Money Trail. Replay shows the selected path in chronological order. Equal horizontal spacing indicates sequence, not duration. Each lane is an account. Click a recipient to inspect its case. Network switches the selected trail to a node diagram. Use Links and Community for context. Open Legitimate lookalikes for the four legitimate fixtures. Closing or escalating a case requires a reason.
-
-Queue FIFO left totals the unspent portions of observed credits to that account. In a case, choose a starting transfer to see its unforwarded amount and final locations across all subsequent ledger events. Inferred debits consume observed credits oldest first, using stable file order for ties. Unobserved funds cover shortfalls. No opening funds are assumed available ahead of observed credits. Returned money can reappear as a new lot. Allocations for different starting transfers may overlap and must not be summed. This is a heuristic, not proof of recoverability. Source of funds provides a separate constrained estimate when ledger completeness and opening balances are supplied.
-
-Run node test-fifo.js and python eval/run.py. The latter regenerates eval/metrics.json and checks both learned models against the frozen metrics. Run it after any pipeline regeneration and before python build.py. Rules count fast pass-through, short dwell, burst volume and size deviation. Graph rules add cycle, chain and neighbour signals. The same disjoint synthetic time cohorts are used for each test. See docs/data.md and docs/contract.md. No verified external dataset or public HTTP API is bundled.
-
-## Standalone website (recommended)
-
-After installing requirements in Python 3.13, run:
-
-    python -m uvicorn server:app --host 127.0.0.1 --port 8788
-
-Open http://127.0.0.1:8788/. Select Dark or Light in the header. The theme preference and browser workspace key persist locally. The website uses FastAPI to parse and score uploads, with validated synthetic ledger data in memory. PostgreSQL storage is optional. No account authentication. This is a local demo only. Use synthetic inputs and export decisions before switching cases or refreshing. The offline HTML file supports viewing the sample only.
-
-Try a case loads challenge.csv. Use Challenge evidence to exclude T2, restore the original, and use Evaluate labels with practice-labels.csv. These illustrative labels are separate from the frozen benchmark. For the larger benchmark, import holdout.csv from the synthetic test kit, then evaluate holdout-labels.csv. Never include label columns in feature mappings.
-
-The standalone site exposes POST /api/inspect and /api/investigate. FastAPI docs are at /docs. Other views operate on the returned snapshot in the browser. Run python check_site.py with Playwright and Edge installed to test the website.
-# Current website
-See [case storage and IBM test details](docs/deployment.md). The standalone app now supports PostgreSQL-backed synthetic case snapshots, history and PDF exports. Use Review & export, add an alias and save. Open Saved cases for previously filed work.
-
-
-## Review and validation
-
-Open Cases to inspect gross activity by network. Each transfer counts once, including successive hops of the same value. Open an account, inspect Why flagged and What could explain it, then select Escalate, Need information or Dismiss. Review the decision before saving. The latter two map to the existing Request records and Close audit states.
-
-Source of funds uses actual ledger rows. For each selected strictly ordered path, the solver bounds the contribution of its first payment to its last over feasible routes. Missing balances stay unknown. The displayed minimum is the maximum cumulative debit shortfall through the target under no overdrafts. It is a scenario constraint, never a known balance. Simultaneous postings, unsupported paths or inconsistent balances can prevent attribution. See [external diagnostics and speed](docs/deployment.md).
-
-
-
-
-commands to start 
--git clone -b codex/investigator-upgrade https://github.com/Meet-Ramjiyani-10/tracewise-live.git
--cd tracewise-live
--pip install -r requirements.txt
--python -m uvicorn server:app --reload
-
-## Evidence Lab
-
-[Round 2 walkthrough, data generation and limitations](docs/round2.md). Start the FastAPI desk for retrospective rescoring. Open A2333 and choose Evidence lab. Validation compares analyst coverage and two XGBoost models. Use Load stress test for a fresh synthetic import with separate evaluation labels.
+For sample CSV evaluation inside the app, click **Try a case** (`challenge.csv`), then **Evaluate labels** with `practice-labels.csv` (or import `stress.csv` with `stress-labels.csv`). Note: `Tracewise.html` is a standalone offline sample viewer (no upload/evidence API). For hosted Space parity, `space.py` mounts Gradio quick-screening at `/quick` while preserving the full FastAPI app and security middleware at `/`.

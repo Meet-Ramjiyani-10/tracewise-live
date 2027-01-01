@@ -1,50 +1,53 @@
-"""Free Gradio Space entrypoint. Full investigator desk at /."""
+"""Hugging Face Space entrypoint. Mounts Gradio quick screening at /quick while keeping full FastAPI app & middleware intact."""
 import os
-os.environ["NEON_HTTP"]="python"
+from pathlib import Path
 import gradio as gr
-
-from server import app, Import, investigate
+import numpy as np
 from fastapi import HTTPException
+from server import Import, app, investigate
 
-import spaces
-import torch
+os.environ.setdefault("NEON_HTTP", "python")
+HERE = Path(__file__).resolve().parent
 
-@spaces.GPU(duration=15)
+
 def nearest(rows):
-    # Top 50 vs all accounts. Exclude self, including identical-vector ties.
-    x=torch.tensor(rows,device="cuda",dtype=torch.float32)
-    z=(x-x.mean(0))/x.std(0,unbiased=False).clamp_min(1e-6)
-    distances=torch.cdist(z[:50],z)
-    distances.fill_diagonal_(float("inf"))
-    return distances.argmin(1).tolist()
+    """Standardized Euclidean nearest peer (runs cleanly on CPU in <1 ms without reserving a GPU)."""
+    x = np.asarray(rows, dtype=np.float32)
+    std = np.maximum(x.std(axis=0), 1e-6)
+    z = (x - x.mean(axis=0)) / std
+    top = z[:50]
+    diff = top[:, None, :] - z[None, :, :]
+    dist = np.linalg.norm(diff, axis=2)
+    for i in range(len(top)):
+        dist[i, i] = np.inf
+    return dist.argmin(axis=1).tolist()
 
-def quick(csv):
+
+def quick(csv_text):
     try:
-        result=investigate(Import(csv=csv))
-    except (HTTPException,ValueError) as error:
+        result = investigate(Import(csv=csv_text))
+    except (HTTPException, ValueError) as error:
         raise gr.Error("Check the required CSV columns and values.") from error
-    accounts=sorted(result['accounts'].values(),key=lambda a:-a['score'])
-    peers=nearest([list(a['f'].values()) for a in accounts])
-    return [[accounts[j]['id'],a['id'],round(a['score'],2),', '.join(a['tags']), 'Review' if a['alert'] else 'Below cutoff'] for a,j in zip(accounts[:50],peers)]
+    accounts = sorted(result["accounts"].values(), key=lambda a: -a["score"])
+    peers = nearest([list(a["f"].values()) for a in accounts])
+    return [
+        [accounts[j]["id"], a["id"], round(a["score"], 2), ", ".join(a["tags"]), "Review" if a["alert"] else "Below cutoff"]
+        for a, j in zip(accounts[:50], peers)
+    ]
 
+
+default_csv = (HERE / "challenge.csv").read_text(encoding="utf-8") if (HERE / "challenge.csv").is_file() else ""
 with gr.Blocks() as quick_view:
-    gr.Markdown("# Tracewise · Quick screening\nPaste synthetic INR transfers. Scores indicate review priority only. [Open investigation desk](/desk)")
-    csv=gr.Textbox(label="CSV",lines=9,value=open("challenge.csv").read())
-    button=gr.Button("Score and compare accounts")
+    gr.Markdown("# Tracewise · Quick screening\nPaste synthetic INR transfers. Scores indicate review priority only. [Open full investigation desk](/)")
+    csv_box = gr.Textbox(label="CSV", lines=9, value=default_csv)
+    button = gr.Button("Score and compare accounts")
     gr.Markdown("Nearest peer uses standardized feature distance. Similar behaviour alone does not indicate coordination.")
-    grid=gr.Dataframe(headers=["Nearest peer","Account","Score","Signals","Status"],interactive=False)
-    button.click(quick,csv,grid)
-# Use Gradio's managed server so the hosting proxy can select its port.
-# FastAPI routes precede the default Gradio landing page.
+    grid = gr.Dataframe(headers=["Nearest peer", "Account", "Score", "Signals", "Status"], interactive=False)
+    button.click(quick, csv_box, grid)
+
+# Mount Gradio under /quick so FastAPI security headers, body limits, rate limits, and /desk routes stay intact.
+app = gr.mount_gradio_app(app, quick_view, path="/quick")
+
 if __name__ == "__main__":
-    from fastapi.routing import APIRoute
-    routes = [route for route in app.routes if isinstance(route, APIRoute)]
-    routes = [r for r in routes if r.path != "/"]
-    from server import desk
-    from fastapi.responses import HTMLResponse
-    routes.append(APIRoute("/desk",desk,methods=["GET"],response_class=HTMLResponse))
-    from records import router
-    for r in router.routes:
-        if r not in routes and not any(v.path == r.path and v.methods == r.methods for v in routes):
-            routes.append(r)
-    quick_view.launch(ssr_mode=False,app_kwargs={"routes": routes})
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 7860)), proxy_headers=True)

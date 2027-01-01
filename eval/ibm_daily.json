@@ -6,111 +6,111 @@
   "eligible": 169763,
   "positive_transactions": 166,
   "senders": 11557,
-  "tp": 0,
-  "fp": 113,
-  "fn": 140,
-  "tn": 11304,
-  "precision": 0.0,
-  "recall": 0.0,
-  "false_positive_rate": 0.00989752124025576,
-  "seconds": 55.88,
+  "tp": 1,
+  "fp": 34,
+  "fn": 139,
+  "tn": 11383,
+  "precision": 0.02857142857142857,
+  "recall": 0.007142857142857143,
+  "false_positive_rate": 0.0029780152404309365,
+  "seconds": 15.69,
   "daily": [
     {
       "day": "2022-09-01",
       "rows": 23708,
       "positive_transactions": 8,
-      "inference_ms": 6135.2,
+      "inference_ms": 1780.5,
       "truncated": true
     },
     {
       "day": "2022-09-02",
       "rows": 27586,
       "positive_transactions": 10,
-      "inference_ms": 6536.7,
-      "truncated": false
+      "inference_ms": 1956.3,
+      "truncated": true
     },
     {
       "day": "2022-09-03",
       "rows": 7594,
       "positive_transactions": 14,
-      "inference_ms": 1867.7,
+      "inference_ms": 687.7,
       "truncated": false
     },
     {
       "day": "2022-09-04",
       "rows": 7629,
       "positive_transactions": 17,
-      "inference_ms": 1900.8,
+      "inference_ms": 667.5,
       "truncated": false
     },
     {
       "day": "2022-09-05",
       "rows": 17827,
       "positive_transactions": 26,
-      "inference_ms": 3900.7,
+      "inference_ms": 1222.7,
       "truncated": false
     },
     {
       "day": "2022-09-06",
       "rows": 17917,
       "positive_transactions": 21,
-      "inference_ms": 4047.1,
+      "inference_ms": 1150.3,
       "truncated": false
     },
     {
       "day": "2022-09-07",
       "rows": 17994,
       "positive_transactions": 17,
-      "inference_ms": 4464.7,
+      "inference_ms": 1268.6,
       "truncated": false
     },
     {
       "day": "2022-09-08",
       "rows": 17735,
       "positive_transactions": 14,
-      "inference_ms": 5843.0,
+      "inference_ms": 1120.8,
       "truncated": false
     },
     {
       "day": "2022-09-09",
       "rows": 24266,
       "positive_transactions": 12,
-      "inference_ms": 8993.5,
-      "truncated": false
+      "inference_ms": 1915.3,
+      "truncated": true
     },
     {
       "day": "2022-09-10",
       "rows": 7486,
       "positive_transactions": 8,
-      "inference_ms": 2072.4,
+      "inference_ms": 712.1,
       "truncated": false
     },
     {
       "day": "2022-09-11",
       "rows": 11,
       "positive_transactions": 10,
-      "inference_ms": 68.6,
+      "inference_ms": 15.9,
       "truncated": false
     },
     {
       "day": "2022-09-12",
       "rows": 3,
       "positive_transactions": 3,
-      "inference_ms": 78.3,
+      "inference_ms": 19.9,
       "truncated": false
     },
     {
       "day": "2022-09-13",
       "rows": 5,
       "positive_transactions": 4,
-      "inference_ms": 81.1,
+      "inference_ms": 22.4,
       "truncated": false
     },
     {
       "day": "2022-09-15",
       "rows": 2,
       "positive_transactions": 2,
-      "inference_ms": 68.5,
+      "inference_ms": 22.8,
       "truncated": false
     }
   ]
