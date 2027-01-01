@@ -10,7 +10,7 @@ Imagine an account sends ₹100. Two minutes later, ₹94 comes back through two
 
 Tracewise separates three questions. **What happened?** Follow the payments. **Why did the model flag it?** Inspect the signals. **What can we conclude?** Change an assumption and see what still holds.
 
-[Open the hosted demo (may run an earlier build)](https://meetppatel-tracewise-investigator.hf.space/desk) · [Run locally](#run-locally) · [Inspect the sample ledger](challenge.csv) · [Review the results](#how-well-does-it-work)
+[Open the hosted demo](https://meetppatel-tracewise-investigator.hf.space/desk) · [Run locally](#run-locally) · [Inspect the sample ledger](challenge.csv) · [Review the results](#how-well-does-it-work)
 
 > **Research prototype for synthetic INR data only.** Never upload real bank records or personal information. A score prioritises human review. It cannot establish intent, identify a confirmed mule or trigger an account freeze.
 
