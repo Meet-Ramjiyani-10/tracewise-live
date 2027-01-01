@@ -12,7 +12,7 @@ try:
   b=p.chromium.launch(channel='msedge',headless=True)
   page=b.new_page(viewport=dict(width=1440,height=960))
   errors=[]
-  page.on('pageerror',lambda e:errors.append(str(e)))
+  page.on('pageerror',lambda e:errors.append(e.stack))
   page.set_default_timeout(9000)
   def click(s):page.get_by_text(s,exact=True).first.click()
   def snap(n):page.screenshot(path=n+'.png')
@@ -25,6 +25,17 @@ try:
   page.get_by_placeholder('Search account ID').fill('A2333')
   click('A2333')
   snap('web-case')
+  click('Evidence lab')
+  click('Rebuild timeline')
+  page.locator('#labResult').get_by_text('95.80',exact=True).last.wait_for(timeout=55000)
+  assert '66.95' in page.locator('#labResult').inner_text()
+  snap('web-timeline')
+  click('Remove payment')
+  page.locator('#labResult').get_by_text('Loop length',exact=True).wait_for(timeout=20000)
+  for action in ['Hide device links','Compare models','Test window']:
+   click(action)
+   page.locator('#labResult .scoreLine').last.wait_for(timeout=20000)
+  click('Close')
   assert page.locator('.gapLabel').all_text_contents()==['+2 min · 98%','+2 min · 98%','+4 min · 96%']
   for action,value in [('Escalate','Escalate'),('Need information','Request records'),('Dismiss','Close')]:
    click(action)
@@ -69,6 +80,14 @@ try:
   click('Lanes')
   click('Validation')
   snap('web-proof')
+  click('Inspect prioritised queue')
+  assert page.locator('[aria-label="Queue order"]').input_value()=='coverage'
+  click('Validation')
+  click('Load stress test')
+  page.get_by_text('Confusion matrix',exact=True).wait_for(timeout=25000)
+  assert '500 matched' in page.locator('main').inner_text()
+  click('Restore sample')
+  click('Validation')
   assert '94 alerts' in page.locator('#result').inner_text()
   assert '57 to 30' in page.locator('#result').inner_text()
   assert '2 to 8' in page.locator('#result').inner_text()
@@ -106,7 +125,7 @@ try:
   page.keyboard.press('Escape')
   page.set_viewport_size(dict(width=390,height=844))
   snap('web-phone')
-  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),page.evaluate('''[...document.querySelectorAll("*")].filter(e=>e.getBoundingClientRect().right>innerWidth&&!e.closest(".laneBox,nav,.scroll")).slice(0,8).map(e=>[e.tagName,e.className,e.clientWidth])''')
   click('Light')
   assert not errors,errors
   b.close()

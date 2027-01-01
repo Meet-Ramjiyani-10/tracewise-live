@@ -6,4 +6,12 @@ __pycache__
 *.png
 *.jpg
 *.pdf
+*.md
 node_modules
+Tracewise.html
+transfers.csv
+test*
+check_*.py
+case_check.py
+package*.json
+neon.mjs
