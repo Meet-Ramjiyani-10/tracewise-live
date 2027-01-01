@@ -145,6 +145,10 @@ function copySummary(){
  const text=summary()
  navigator.clipboard?.writeText(text).then(()=>{$('copyHint').textContent='Copied!'}).catch(()=>{$('copyHint').textContent='Select text above to copy.'})
 }
+function flowStrip(stepNum){
+ const steps=[[1,'Pick account in Queue'],[2,'Trace trail & check funds'],[3,'Decide & export']]
+ return '<div class="flowStrip" aria-label="Investigation workflow">'+steps.map(([n,t],i)=>(i?'<span aria-hidden="true">›</span>':'')+'<span class="flowStep'+(n===stepNum?' active':'')+'"><b>'+n+'</b>'+esc(t)+'</span>').join('')+'</div>'
+}
 function caseview(){
  current=trail(cur);step=current.length;focusTx=current[0]??null
  const s=db.communities[cur.group]
@@ -152,7 +156,7 @@ function caseview(){
  const headTag=saved?tag(statusLabel(saved),saved==='Close'?'info':saved==='Request records'?'caution':'hot'):tag(cur.alert?'Review':'Below cutoff',cur.alert?'hot':'')
  const backLbl=backPage==='Cases'?'Cases':backPage==='Controls'?'Legitimate lookalikes':backPage==='Validation'?'Validation':'Queue'
  const crumb='<div class="crumb"><button onclick="go(\''+backPage+'\')">'+backLbl+'</button><span>/</span><span>'+esc(cur.id)+'</span></div>'
- return title(esc(cur.id)+' · '+(cur.f.cycle?'Circular flow':cur.tags[0]==='Rapid'?'Rapid trail':(cur.tags[0]||'Account review')),esc(story(cur)),btn('← '+backLbl,"go('"+backPage+"')")+btn('GraphML','graphml()')+btn('Review & export','review()','primary'),crumb)+
+ return title(esc(cur.id)+' · '+(cur.f.cycle?'Circular flow':cur.tags[0]==='Rapid'?'Rapid trail':(cur.tags[0]||'Account review')),esc(story(cur)),btn('← '+backLbl,"go('"+backPage+"')")+btn('GraphML','graphml()')+btn('Review & export','review()','primary'),crumb)+flowStrip(2)+
  '<div class="grid gap caseGrid"><div style="min-width:0"><div class=panel><div class="between k"><div class=row>'+['Trail','Links','Community','Influence'].map(m=>btn(({Trail:'Money Trail',Links:'Linked entities',Community:'Community',Influence:'Influence'})[m],"setMode('"+m+"')",mode===m?'primary':'')).join('')+'</div>'+(mode==='Trail'?'<div class=row>'+btn(timeScale?'Sequence':'Time scale',"timeScale=!timeScale;this.textContent=timeScale?'Sequence':'Time scale';paint()")+btn(laneMode?'Network':'Lanes',"laneMode=!laneMode;this.textContent=laneMode?'Network':'Lanes';paint()")+'<button id=replayBtn class=primary onclick="replay()">▶\uFE0E Replay</button></div>':'')+'</div><div id=plot></div><div id=rail></div></div>'+
  '<div id="positions"></div>'+hopStrip(current)+inlineFundsCard()+
  '<div class="summaryBox"><div class=between><h3>Automatic case summary</h3><div class=row><small id=copyHint role=status></small>'+btn('Copy summary','copySummary()')+'</div></div><p>'+esc(summary())+'</p></div>'+
@@ -244,6 +248,19 @@ function runEnterMotion(){
  if(reducedMotion())return
  const first=document.querySelector('#main > .between, #main > .queueHead')
  if(first){first.classList.remove('tw-enter');void first.offsetWidth;first.classList.add('tw-enter')}
+ document.querySelectorAll('#main .stats .big').forEach(el=>{
+  const raw=el.textContent.trim(),m=raw.match(/^([₹]?)([\d,]+(?:\.\d+)?)(%| ms)?$/)
+  if(!m)return
+  const [,pre,numStr,suf='']=m,target=parseFloat(numStr.replaceAll(',',''))
+  if(!Number.isFinite(target)||target===0)return
+  const dec=(numStr.split('.')[1]||'').length,dur=360,t0=performance.now()
+  const tick=now=>{
+   const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3),val=target*e
+   el.textContent=pre+val.toLocaleString('en-IN',{minimumFractionDigits:dec,maximumFractionDigits:dec})+suf
+   if(k<1)requestAnimationFrame(tick);else el.textContent=raw
+  }
+  requestAnimationFrame(tick)
+ })
 }
 document.addEventListener('pointermove',e=>{
  if(reducedMotion()||!window.matchMedia?.('(pointer: fine)').matches)return
@@ -253,6 +270,17 @@ document.addEventListener('pointermove',e=>{
   card.style.setProperty('--mx',(e.clientX-r.left)+'px')
   card.style.setProperty('--my',(e.clientY-r.top)+'px')
  }
+ const mag=e.target.closest('button.primary')
+ if(mag&&!mag.disabled){
+  const r=mag.getBoundingClientRect()
+  const dx=Math.max(-2,Math.min(2,((e.clientX-(r.left+r.width/2))/(r.width/2))*2))
+  const dy=Math.max(-2,Math.min(2,((e.clientY-(r.top+r.height/2))/(r.height/2))*2))
+  mag.style.transform='translate('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px)'
+ }
+})
+document.addEventListener('pointerout',e=>{
+ const mag=e.target.closest('button.primary')
+ if(mag&&!mag.contains(e.relatedTarget))mag.style.transform=''
 })
 document.addEventListener('click',e=>{document.querySelectorAll('.infoWrap.open').forEach(w=>{if(!w.contains(e.target))w.classList.remove('open')})})
 function tour(i){

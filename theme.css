@@ -58,53 +58,80 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b1220;
-  --paper: #121c2e;
-  --surface-alt: #172338;
-  --ink: #e6edf6;
-  --ink-secondary: #bcc8d9;
-  --soft: #94a3b8;
-  --edge: #26344b;
-  --edge-strong: #3a4e6d;
-  --wash: #18253b;
-  --nav: #080e1a;
-  --nav-border: #1d2b44;
-  --nav-text: #aab8ce;
-  --nav-hover: #17243b;
+  /* Nirbhay's neutral charcoal / graphite dark mode palette with teal accent */
+  --bg: #0d0f12;
+  --paper: #15181c;
+  --surface-alt: #1d2127;
+  --ink: #f0f2f5;
+  --ink-secondary: #c9d0d8;
+  --soft: #939ca8;
+  --edge: #2b3038;
+  --edge-strong: #3d4450;
+  --wash: #1f242b;
+  --nav: #070809;
+  --nav-border: #2a2f36;
+  --nav-text: #b4bcc6;
+  --nav-hover: #1a1e24;
 
-  --accent: #4fd1c5;
-  --accent-hover: #70dfd4;
+  --accent: #4fd1be;
+  --accent-hover: #6ee0cf;
   --accent-contrast: #06211e;
-  --hint: #123134;
-  --row: #142f38;
-  --chip: #1c2b43;
-  --link: #9ccaf2;
+  --hint: rgba(79, 209, 190, 0.14);
+  --row: rgba(79, 209, 190, 0.08);
+  --chip: #252a32;
+  --link: #d8dee6;
 
-  --alert: #ff8e78;
-  --warn: #3a1f1c;
-  --warn-border: #6c322c;
-  --caution-bg: #312512;
-  --caution-ink: #f3c87d;
-  --caution-border: #5c4520;
-  --review: #f3c87d;
+  --alert: #ff9d8a;
+  --warn: #361e1d;
+  --warn-border: #633230;
+  --caution-bg: #2d2515;
+  --caution-ink: #f4ca82;
+  --caution-border: #554321;
+  --review: #f0b84a;
 
-  --graph-bg: #0c1729;
-  --graph-dot: #1f3350;
-  --plot-grid: #25354d;
-  --plot-axis: #94a3b8;
-  --plot-primary: #4fd1c5;
-  --plot-nodev: #f3c87d;
-  --plot-baseline: #7c899c;
-  --lane-line: #2b3f5e;
-  --lane-node-bg: #1d2e49;
-  --lane-node-ink: #e6edf6;
-  --lane-node-active: #4fd1c5;
+  --graph-bg: #101215;
+  --graph-dot: #262b33;
+  --plot-grid: #2b3038;
+  --plot-axis: #9aa3af;
+  --plot-primary: #4fd1be;
+  --plot-nodev: #f0b84a;
+  --plot-baseline: #7c8592;
+  --lane-line: #313740;
+  --lane-node-bg: #232830;
+  --lane-node-ink: #f0f2f5;
+  --lane-node-active: #4fd1be;
   --lane-node-active-ink: #06211e;
-  --lane-arrow: #7893b4;
-  --lane-arrow-focus: #4fd1c5;
+  --lane-arrow: #8d97a6;
+  --lane-arrow-focus: #4fd1be;
   --shadow-sm: none;
-  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.72);
 }
+
+:root[data-theme="dark"] header #tools button,
+:root[data-theme="dark"] header .demo,
+:root[data-theme="dark"] #theme {
+  border-color: #363c46;
+  background: rgba(255, 255, 255, 0.04);
+  color: #e6eaef;
+}
+:root[data-theme="dark"] header #tools button:hover,
+:root[data-theme="dark"] header .demo:hover,
+:root[data-theme="dark"] #theme:hover {
+  background: #1a1e24;
+  border-color: #4b535f;
+  color: #fff;
+}
+:root[data-theme="dark"] .twGraphBar { border-bottom-color: #22272f; background: rgba(7, 8, 9, 0.65); }
+:root[data-theme="dark"] .twZoomCtrls { border-color: #313740; }
+:root[data-theme="dark"] .twZoomCtrls button { border-left-color: #313740; background: #171b21; color: #d8dee6; }
+:root[data-theme="dark"] .twZoomCtrls button:hover { background: #232830; color: #4fd1be; }
+:root[data-theme="dark"] .twZoomCtrls button.is-on { background: #253433; color: #4fd1be; }
+:root[data-theme="dark"] .twNode circle { fill: #181c22; }
+:root[data-theme="dark"] .twHull rect:not([stroke-dasharray="5 4"]) { fill: rgba(255, 255, 255, 0.02); stroke: #2f3540; }
+:root[data-theme="dark"] .twInspector { background: rgba(16, 18, 21, 0.92); border-color: #353c46; color: #f0f2f5; }
+:root[data-theme="dark"] .twInsClose { color: #b4bcc6; }
+:root[data-theme="dark"] .twInspector p { color: #c9d0d8; }
+:root[data-theme="dark"] .twEdgeLabel rect { fill: #101215; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -404,7 +431,12 @@ dialog {
   width: min(680px, 94vw); max-width: 94vw; background: var(--paper); color: var(--ink);
   border: 1px solid var(--edge); border-radius: var(--r-lg); padding: var(--s-5); box-shadow: var(--shadow-modal);
 }
-dialog::backdrop { background: rgba(6, 18, 30, 0.6); }
+dialog::backdrop {
+  background: rgba(6, 18, 30, 0); backdrop-filter: blur(0px);
+  transition: background-color 240ms var(--ease), backdrop-filter 240ms var(--ease), overlay 240ms allow-discrete, display 240ms allow-discrete;
+}
+dialog[open]::backdrop { background: rgba(6, 18, 30, 0.58); backdrop-filter: blur(2px); }
+@starting-style { dialog[open]::backdrop { background: rgba(6, 18, 30, 0); backdrop-filter: blur(0px); } }
 .mapping { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
 .mapping label { font-weight: 600; font-size: 12px; color: var(--ink-secondary); }
 .mapping input, .mapping select { width: 100%; display: block; margin-top: 4px; }
@@ -504,9 +536,11 @@ kbd {
 .twNode:hover circle { stroke-width: 3.3; }
 .twInspector {
   position: absolute; right: 12px; bottom: 12px; width: min(290px, calc(100% - 24px));
-  background: var(--paper); color: var(--ink);
+  background: color-mix(in srgb, var(--paper) 94%, transparent); color: var(--ink);
+  backdrop-filter: blur(6px);
   border: 1px solid var(--edge-strong); border-radius: var(--r-md);
   padding: 10px 12px; box-shadow: var(--shadow-modal); font-size: 12.5px;
+  animation: tw-fade-up 160ms var(--ease) both;
 }
 .twInsHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .twInsClose { padding: 0 6px; border: 0; background: transparent; color: var(--soft); font-size: 16px; line-height: 1.2; }
@@ -645,6 +679,13 @@ header nav button.on::after { transform: scaleX(1); }
 .evalPanel { overflow: visible; }
 .controlRow { display: flex; align-items: center; gap: 12px; margin: 10px 0; padding: 6px 0; }
 .flowStrip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--soft); }
+.flowStep { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 4px; background: var(--surface-alt); border: 1px solid var(--edge); }
+.flowStep b { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: var(--edge); color: var(--ink); font-size: 10px; }
+.flowStep.active { background: var(--hint); border-color: color-mix(in srgb, var(--accent) 40%, var(--edge)); color: var(--accent); font-weight: 600; }
+.flowStep.active b { background: var(--accent); color: var(--accent-contrast); }
+button.primary { will-change: transform; }
+@keyframes tw-dash-flow { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+.twEdge.is-sel .twLine { stroke-dasharray: 8 4; animation: tw-dash-flow 750ms linear infinite; }
 .fundPresets button.warnBtn.active { background: #d49622; border-color: #d49622; color: #1a1204; }
 .twEdgeLabel { transition: opacity 140ms var(--ease); }
 .twEdgeLabel.is-dim { opacity: 0.14; }
