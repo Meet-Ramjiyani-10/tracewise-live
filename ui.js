@@ -76,42 +76,7 @@ function trail(a){
  let extra=E.map((e,i)=>i).filter(i=>{let e=E[i];return e[3]>=start-12&&e[3]<=end+12&&(group.has(e[0])||group.has(e[1]))})
  return [...new Set([...ids,...extra.slice(0,12)])].sort((x,y)=>x-y).slice(0,22)
 }
-function graph(){if(mode==='Trail'&&laneMode)return laneChart();if(mode=='Influence')return influence(cur);
- let ids=current,shown=ids.slice(0,step),nodes=[...new Set(ids.flatMap(i=>E[i].slice(0,2)))],extra=[]
- if(mode=='Links'){
-  let p=cur.devices[0],friends=p?all.filter(a=>a.devices.includes(p)).map(a=>a.id).slice(0,7):[]
-  if(p)for(let a of friends)extra.push([a,'Device '+p])
-  let payees=new Set(cur.ids.filter(i=>E[i][0]==cur.id).map(i=>E[i][5]))
-  let h=[...payees].map(h=>[h,[...new Set(E.filter(e=>e[5]==h).map(e=>e[0]))]]).sort((a,b)=>b[1].filter(x=>friends.includes(x)).length-a[1].filter(x=>friends.includes(x)).length)[0]
-  if(h)for(let a of [cur.id,...h[1].filter(x=>x!=cur.id)].slice(0,6))extra.push([a,'Payee '+h[0]])
-  nodes=[...new Set([cur.id,...extra.flat()])];shown=[]
- }
- if(mode=='Community'){
-  let group=all.filter(a=>a.group===cur.group).sort((a,b)=>Number(b.ids.some(i=>E[i].slice(0,2).includes(cur.id)))-Number(a.ids.some(i=>E[i].slice(0,2).includes(cur.id))))
-  nodes=[...new Set([cur.id,...cur.cross.slice(-3).flatMap(i=>E[i].slice(0,2)),...group.map(a=>a.id)])].slice(0,16)
-  shown=E.map((_,i)=>i).filter(i=>nodes.includes(E[i][0])&&nodes.includes(E[i][1])).slice(-60)
- }
- let pos=Object.create(null),n=nodes.length,w=900,H=370
- nodes.forEach((a,i)=>{let k=i*2*Math.PI/n-Math.PI/2;pos[a]=[450+340*Math.cos(k),186+129*Math.sin(k)]})
- if(n==4&&mode=='Trail')nodes.forEach((a,i)=>pos[a]=[[210,75],[690,75],[690,290],[210,290]][i])
- if(mode=='Links'){
-  let ac=nodes.filter(a=>A[a]);ac.forEach((a,i)=>pos[a]=[450+(i-(ac.length-1)/2)*Math.min(150,760/ac.length),182])
-  nodes.filter(a=>!A[a]).forEach(a=>pos[a]=[450,a.startsWith('Device')?42:325])
- }
- if(n==6&&mode=='Trail'&&ids.length==7&&E[ids[1]][0]==nodes[1]&&E[ids[3]][0]==nodes[1])nodes.forEach((a,i)=>pos[a]=[[69,185],[277,185],[552,48],[552,185],[552,322],[823,185]][i])
- let svg='<svg viewBox="0 0 900 370"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#79dfcc"/></marker></defs>'
- linkset=[...shown.map(i=>E[i]),...extra]
- for(let [a,b,v,t] of linkset){
-  let [x,y]=pos[a],[u,z]=pos[b],l=Math.hypot(u-x,z-y),dx=(u-x)/l,dy=(z-y)/l
-  svg+='<line x1="'+(x+dx*30)+'" y1="'+(y+dy*30)+'" x2="'+(u-dx*35)+'" y2="'+(z-dy*35)+'" stroke="'+(v&&A[a].group!==A[b].group?'#ffbc59':'#72d7c6')+'"  stroke-opacity="'+(mode=='Community'?.55:.86)+'" '+(v?'marker-end="url(#arr)"':'stroke-dasharray="5 4"')+' stroke-width="'+(v?Math.min(5,1.4+v/7000):2)+'"><title>'+a+' → '+b+(v?' '+usd(v)+' '+fmt(t):'')+'</title></line>'
-  if(v&&n<=7&&mode=='Trail')svg+='<text x="'+((x+u)/2+(!dx?56:0))+'" y="'+((y+z)/2-9)+'" text-anchor="middle" fill="white" font-size="16" stroke="#102a3d" stroke-width="5" paint-order="stroke">'+usd(v)+'</text>'
- }
- for(let a of nodes){
-  let [x,y]=pos[a],f=A[a],color=f?f.alert?'#ff927d':'#63dfc2':'#f3cb78'
-  svg+='<g transform="translate('+x+' '+y+')" '+(f?'tabindex="0" data-id="'+a+'"':'')+'><title>'+a+(f?' · risk '+f.score.toFixed(1):'')+'</title>'+(f?'<circle r="30" fill="#13374d" stroke="'+color+'" stroke-width="2.4"/>'+(a==cur.id?'<circle r="36" fill="none" stroke="white" stroke-width="1.5"/>':''):'<rect x="-80" y="-18" width="160" height="36" rx="6" fill="#403b2b"/>')+'<text text-anchor="middle" y="5" fill="'+color+'" font-size="15" font-weight="650">'+a+'</text></g>'
- }
- return '<div class=graph><div class=legend><span><i style="background:#ff927d"></i>Review</span><span><i style="background:#63dfc2"></i>Below cutoff</span><span>'+(mode=='Links'?'Dashed lines show associations, not payments':mode=='Community'?nodes.filter(x=>A[x].group==cur.group).length+' / '+db.communities[cur.group][0]+' members · amber crosses groups · ≤60 links':'Amber crosses groups · width follows amount')+'</span></div>'+svg+'</svg></div>'
-}
+function graph(){if(mode==='Trail'&&laneMode)return laneChart();if(mode=='Influence')return influence(cur);return renderNetworkGraph()}
 function replay(){if(timer){clearInterval(timer);timer=null;paint();return}step=0;timer=setInterval(()=>{step++;if(step>=current.length){clearInterval(timer);timer=null}paint()},1050);paint()}
 function refreshStep(){
  clearInterval(timer);timer=null
