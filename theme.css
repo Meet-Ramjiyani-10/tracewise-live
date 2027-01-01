@@ -1733,7 +1733,7 @@ footer {
 }
 
 /* Low-intensity interactive micro-components (React Bits-inspired, zero-dep) */
-/* 1. SpotlightCard — subtle hover-only radial sheen on pattern & control cards */
+/* 1. SpotlightCard — whisper-subtle wide sheen that melts seamlessly into the surface */
 .patterns button,
 .spotlight {
   position: relative;
@@ -1749,11 +1749,24 @@ footer {
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(
-    180px circle at var(--mx, 50%) var(--my, 50%),
-    color-mix(in srgb, var(--accent) 9%, transparent),
-    transparent 70%
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--accent) 3.5%, transparent),
+    transparent 72%
   );
-  transition: opacity 180ms var(--ease);
+  transition: opacity 240ms var(--ease);
+}
+:root[data-theme="dark"] .patterns button::before,
+:root[data-theme="dark"] .spotlight::before {
+  background: radial-gradient(
+    460px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 255, 255, 0.032),
+    rgba(79, 209, 190, 0.018) 38%,
+    transparent 76%
+  );
+}
+.patterns button:hover,
+.spotlight:hover {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--edge));
 }
 .patterns button:hover::before,
 .spotlight:hover::before {
