@@ -13,6 +13,7 @@
     zoom: 1,
     drag: null,
     selected: null, // { type: 'node'|'edge', key }
+    commFilter: "all", // 'all' | 'cross' | 'high'
     hulls: [], // [{label, x, y, w, h, external}]
     nodes: [],
     edges: [], // bundled edges
@@ -232,20 +233,38 @@
     const [x1, y1] = p1, [x2, y2] = p2;
     const dx = x2 - x1, dy = y2 - y1;
     const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len, ny = dx / len;
     const ux = dx / len, uy = dy / len;
-    const r1 = A[e.from] ? (e.from === cur.id ? 32 : 27) : 24;
-    const r2 = A[e.to] ? (e.to === cur.id ? 35 : 30) : 24;
+    const r1 = A[e.from] ? (e.from === cur.id ? 33 : 27) : 24;
+    // Stop cleanly before node rim so arrowhead tip kisses circle without clipping
+    const r2 = A[e.to] ? (e.to === cur.id ? 39 : 33) : 28;
     const sx = x1 + ux * r1, sy = y1 + uy * r1;
     const ex = x2 - ux * r2, ey = y2 - uy * r2;
-    // Offset opposing/bidirectional edges on opposite sides; gentle arch otherwise
-    const curve = e.bidi ? 36 : e.kind === "assoc" ? 0 : 12;
+    const ndx = ex - sx, ndy = ey - sy;
+    const nlen = Math.hypot(ndx, ndy) || 1;
+    const nx = -ndy / nlen, ny = ndx / nlen;
+    const curve = e.bidi ? 30 : e.kind === "assoc" ? 0 : 10;
     const cx = (sx + ex) / 2 + nx * curve;
     const cy = (sy + ey) / 2 + ny * curve;
-    // Quadratic midpoint at t=0.5
     const mx = 0.25 * sx + 0.5 * cx + 0.25 * ex;
     const my = 0.25 * sy + 0.5 * cy + 0.25 * ey;
-    return { d: `M${sx.toFixed(1)},${sy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`, mx, my };
+    // Explicit tangent at curve end (t=1) for a crisp standalone chevron arrowhead
+    const tx = ex - cx, ty = ey - cy;
+    const tlen = Math.hypot(tx, ty) || 1;
+    const aux = tx / tlen, auy = ty / tlen;
+    // End the visible shaft 6px behind the arrowhead tip so the stroke NEVER pokes through!
+    const shaftEx = ex - aux * 6, shaftEy = ey - auy * 6;
+    const perpX = -auy, perpY = aux;
+    const tipX = ex + aux * 1.5, tipY = ey + auy * 1.5;
+    const baseLen = 9.5, halfW = 4.6, notchLen = 2.6;
+    const bx = tipX - aux * baseLen, by = tipY - auy * baseLen;
+    const nxPt = tipX - aux * (baseLen - notchLen), nyPt = tipY - auy * (baseLen - notchLen);
+    const arrowPts = `${tipX.toFixed(1)},${tipY.toFixed(1)} ${(bx + perpX * halfW).toFixed(1)},${(by + perpY * halfW).toFixed(1)} ${nxPt.toFixed(1)},${nyPt.toFixed(1)} ${(bx - perpX * halfW).toFixed(1)},${(by - perpY * halfW).toFixed(1)}`;
+    return {
+      d: `M${sx.toFixed(1)},${sy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${shaftEx.toFixed(1)},${shaftEy.toFixed(1)}`,
+      arrowPts,
+      mx,
+      my,
+    };
   }
 
   function nodeRadius(id) {
@@ -274,11 +293,19 @@
     }
     const e = state.edges.find(x => x.key === state.selected.key);
     if (!e) return "";
+    const kindLabel = e.kind !== "pay"
+      ? "Shared device or payee"
+      : e.cross
+        ? "Cross-group transfer"
+        : (A[e.from]?.score >= 70 && A[e.to]?.score >= 70)
+          ? "Between high-risk accounts"
+          : "Same-group transfer";
     return `<div class="twInspector">
       <div class="twInsHead">
         <b class="mono">${esc(e.from)} → ${esc(e.to)}</b>
         <button type="button" class="twInsClose" aria-label="Close" onclick="twGraphClearSel()">×</button>
       </div>
+      <div class="twInsKind">${esc(kindLabel)}${e.bidi ? " · bidirectional" : ""}</div>
       ${e.kind === "pay"
         ? `<div class="twInsMeta"><b class="sea">${usd(e.total)}</b><span>·</span><span>${e.count} transfer${e.count > 1 ? "s" : ""}</span><span>·</span><span>${e.minT === e.maxT ? fmt(e.minT) : fmt(e.minT) + " – " + fmt(e.maxT)}</span></div><div class="txChips" style="margin:6px 0 0">${e.txs.slice(0, 6).map(t => `<span class="txChip">${esc(t)}</span>`).join("")}${e.txs.length > 6 ? `<span class="txChip">+${e.txs.length - 6}</span>` : ""}</div>`
         : `<small>Association link (shared device or payee) — not a payment transfer.</small>`}
@@ -291,21 +318,27 @@
     const showLabels = state.nodes.length <= 9 || mode === "Trail";
 
     const edgeParts = state.edges.map(e => {
+      if (mode === "Community") {
+        if (state.commFilter === "cross" && !e.cross) return "";
+        if (state.commFilter === "high" && !(A[e.from]?.score >= 70 && A[e.to]?.score >= 70)) return "";
+      }
       const p1 = pos[e.from], p2 = pos[e.to];
       if (!p1 || !p2) return "";
-      const { d, mx, my } = curveFor(e, p1, p2);
+      const { d, arrowPts, mx, my } = curveFor(e, p1, p2);
       const isPay = e.kind === "pay";
       const color = !isPay ? "#e5a93c" : e.cross ? "#f0b84a" : (A[e.from]?.score >= 70 && A[e.to]?.score >= 70 ? "#ff9d8a" : "#4fd1be");
-      const width = isPay ? Math.max(1.8, Math.min(5.2, 1.5 + 3.7 * Math.log10(1 + e.total) / Math.log10(1 + maxTotal))) : 1.7;
-      const marker = isPay ? (e.cross ? "url(#twArrAmb)" : color === "#ff9d8a" ? "url(#twArrRed)" : "url(#twArrTeal)") : "";
+      // Sleek max 3.2px shaft so standalone chevron arrowheads stay razor sharp
+      const width = isPay ? Math.max(1.4, Math.min(3.2, 1.3 + 1.9 * Math.log10(1 + e.total) / Math.log10(1 + maxTotal))) : 1.5;
       const labelTxt = isPay ? (e.count > 1 ? `${e.count}× · ${fmtShortInr(e.total)}` : fmtShortInr(e.total)) : "";
       const sel = state.selected?.type === "edge" && state.selected.key === e.key;
       const animCls = (typeof timer !== "undefined" && timer && isPay) ? " twFlowAnim" : "";
-      const opacity = mode === "Community" ? (e.cross ? 0.85 : 0.36) : 0.9;
+      const opacity = mode === "Community" ? (e.cross || state.commFilter !== "all" ? 0.92 : 0.42) : 0.92;
+      const showThisLabel = isPay && (showLabels || (mode === "Community" && (e.cross || sel || state.commFilter !== "all")));
       return `<g class="twEdge${sel ? " is-sel" : ""}" data-ekey="${esc(e.key)}" data-from="${esc(e.from)}" data-to="${esc(e.to)}">
         <path d="${d}" fill="none" stroke="transparent" stroke-width="14" class="twHit"/>
-        <path d="${d}" fill="none" stroke="${color}" stroke-width="${width.toFixed(2)}" ${isPay ? "" : 'stroke-dasharray="5 5"'} stroke-opacity="${opacity}" ${marker ? `marker-end="${marker}"` : ""} class="twLine${animCls}"/>
-        ${isPay && showLabels ? `<g class="twEdgeLabel" transform="translate(${mx.toFixed(1)} ${my.toFixed(1)})"><rect x="${-(labelTxt.length * 3.7 + 7).toFixed(1)}" y="-10" width="${(labelTxt.length * 7.4 + 14).toFixed(1)}" height="20" rx="4" fill="#101215" stroke="${color}" stroke-opacity="0.55" stroke-width="1"/><text text-anchor="middle" y="3.5" fill="#f0f2f5" font-size="11" font-family="ui-monospace,Consolas,monospace">${esc(labelTxt)}</text></g>` : ""}
+        <path d="${d}" fill="none" stroke="${color}" stroke-width="${width.toFixed(2)}" stroke-linecap="butt" ${isPay ? (e.cross ? 'stroke-dasharray="6 3"' : "") : 'stroke-dasharray="4 4"'} stroke-opacity="${opacity}" class="twLine${animCls}"/>
+        ${isPay ? `<polygon points="${arrowPts}" fill="${color}" fill-opacity="${opacity}" class="twArrow"/>` : ""}
+        ${showThisLabel ? `<g class="twEdgeLabel" transform="translate(${mx.toFixed(1)} ${my.toFixed(1)})"><rect x="${-(labelTxt.length * 3.5 + 6).toFixed(1)}" y="-9.5" width="${(labelTxt.length * 7.0 + 12).toFixed(1)}" height="19" rx="4" fill="#101215" stroke="${color}" stroke-opacity="0.6" stroke-width="1"/><text text-anchor="middle" y="3.5" fill="#f0f2f5" font-size="10.5" font-family="ui-monospace,Consolas,monospace">${esc(labelTxt)}</text></g>` : ""}
       </g>`;
     }).join("");
 
@@ -343,12 +376,7 @@
       `<g class="twHull"><rect x="${h.x.toFixed(1)}" y="${h.y.toFixed(1)}" width="${h.w.toFixed(1)}" height="${h.h.toFixed(1)}" rx="12" fill="${h.external ? "rgba(240,184,74,0.035)" : "rgba(255,255,255,0.02)"}" stroke="${h.external ? "rgba(240,184,74,0.34)" : "#2f3540"}" stroke-width="1.2" stroke-dasharray="${h.external ? "5 4" : "none"}"/><text x="${(h.x + 14).toFixed(1)}" y="${(h.y + 20).toFixed(1)}" fill="${h.external ? "#f0b84a" : "#9aa3af"}" font-size="11" font-weight="600" font-family="ui-monospace,Consolas,monospace">${esc(h.label)}</text></g>`
     ).join("");
 
-    return `<defs>
-      <marker id="twArrTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#4fd1be"/></marker>
-      <marker id="twArrRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#ff9d8a"/></marker>
-      <marker id="twArrAmb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#f0b84a"/></marker>
-    </defs>
-    <g id="twViewport" transform="translate(${state.pan.x.toFixed(1)} ${state.pan.y.toFixed(1)}) scale(${state.zoom.toFixed(3)})">
+    return `<g id="twViewport" transform="translate(${state.pan.x.toFixed(1)} ${state.pan.y.toFixed(1)}) scale(${state.zoom.toFixed(3)})">
       <g class="twHulls">${hullParts}</g>
       <g class="twEdges">${edgeParts}</g>
       <g class="twNodes">${nodeParts}</g>
@@ -408,6 +436,11 @@
     if (typeof paint === "function") paint();
   };
 
+  window.twSetCommFilter = function (f) {
+    state.commFilter = f;
+    if (typeof paint === "function") paint();
+  };
+
   window.twGraphClearSel = function () {
     state.selected = null;
     const ins = document.getElementById("twInsSlot");
@@ -463,24 +496,36 @@
           : layoutTrail(nodes, edges, isCycle);
     }
 
-    const hint = mode === "Links"
-      ? "Devices (top) · Accounts (middle) · Payees (bottom)"
-      : mode === "Community"
-        ? `${nodes.filter(x => A[x]?.group === cur.group).length} / ${db.communities[cur.group][0]} members · amber crosses groups · bundled edges`
-        : `${edges.length} bundled link${edges.length === 1 ? "" : "s"} · hover to isolate · drag nodes or scroll to zoom`;
+    const cut = Math.floor(db.threshold);
+    const shownMembers = nodes.filter(x => A[x]?.group === cur.group).length;
+    const totalMembers = db.communities[cur.group][0];
+    const commFilters = mode === "Community"
+      ? `<div class="twZoomCtrls" role="group" aria-label="Filter community links">
+          <button type="button" class="${state.commFilter === "all" ? "is-on" : ""}" onclick="twSetCommFilter('all')">All</button>
+          <button type="button" class="${state.commFilter === "cross" ? "is-on" : ""}" onclick="twSetCommFilter('cross')">Cross-group</button>
+          <button type="button" class="${state.commFilter === "high" ? "is-on" : ""}" onclick="twSetCommFilter('high')">High-risk</button>
+        </div>`
+      : "";
 
     return `<div class="graph twGraphWrap">
       <div class="twGraphBar">
         <div class="legend">
-          <span><i style="background:#ff9d8a"></i>High</span>
-          <span><i style="background:#f0b84a"></i>Moderate / cross-group</span>
-          <span><i style="background:#4fd1be"></i>Below cutoff / flow</span>
-          <span class="twLegendHint">${esc(hint)}</span>
+          <span title="Risk score 70 to 100"><i style="background:#ff9d8a"></i>High (70–100)</span>
+          <span title="Risk score ${cut} to 69 (above cutoff)"><i style="background:#f0b84a"></i>Moderate (${cut}–69)</span>
+          <span title="Risk score below cutoff (${db.threshold.toFixed(1)})"><i style="background:#4fd1be"></i>Low (0–${cut - 1})</span>
+          <span class="twSep" aria-hidden="true">|</span>
+          ${mode === "Links"
+            ? `<span class="twLineKey"><em class="kDash"></em>Shared link (not a payment)</span>`
+            : `<span class="twLineKey"><em class="kSolid"></em>Same group</span><span class="twLineKey"><em class="kDash"></em>Cross-group</span>`}
+          ${mode === "Community" ? `<span class="twLegendHint">Showing ${shownMembers} of ${totalMembers} in C${cur.group}</span>` : ""}
         </div>
-        <div class="twZoomCtrls" role="group" aria-label="Graph zoom controls">
-          <button type="button" aria-label="Zoom out" onclick="twGraphZoom(0.82)">−</button>
-          <button type="button" aria-label="Zoom in" onclick="twGraphZoom(1.22)">+</button>
-          <button type="button" onclick="twGraphReset()">Fit</button>
+        <div class="row" style="gap:6px">
+          ${commFilters}
+          <div class="twZoomCtrls" role="group" aria-label="Graph zoom controls">
+            <button type="button" aria-label="Zoom out" onclick="twGraphZoom(0.82)">−</button>
+            <button type="button" aria-label="Zoom in" onclick="twGraphZoom(1.22)">+</button>
+            <button type="button" onclick="twGraphReset()">Fit</button>
+          </div>
         </div>
       </div>
       <div class="twCanvasShell">
