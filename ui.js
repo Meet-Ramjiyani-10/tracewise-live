@@ -187,12 +187,129 @@ function controls(){
  return title('Legitimate lookalikes','Four benign controls — all scored against the same cutoff line')+
  '<div class="grid half gap">'+Object.entries(db.controls||{}).map(([k,id])=>{let a=A[id];return '<section class="panel pad spotlight"><div class=between><h2 style="text-transform:capitalize">'+k+' · '+id+'</h2>'+tag(a.alert?'False alert':'Below cutoff',a.alert?'hot':'')+'</div><p>'+({merchant:'Unrelated customers paying one shop.',family:'Household members sharing a device.',landlord:'Repeat rent payments from tenants.',payroll:'Regular salaries paid to staff.'})[k]+'</p><div class="scoreMeter"><div class="between"><b class="'+(a.alert?'red':'sea')+'">'+a.score.toFixed(2)+' <small style="display:inline">/ 100</small></b><small>Cutoff '+db.threshold.toFixed(2)+'</small></div><div class="scoreTrack" role="img" aria-label="'+a.score.toFixed(2)+' against cutoff '+db.threshold.toFixed(2)+'"><div class="scoreFill'+(a.alert?' hotFill':'')+'" style="width:'+Math.max(2,Math.min(100,a.score))+'%"></div><div class="cutMark" style="left:'+Math.min(100,db.threshold)+'%"></div></div></div><div class="between"><span class="muted">'+tags(a)+'</span>'+btn('Check evidence →',"inspect('"+id+"')")+'</div></section>'}).join('')+'</div>'
 }
+let fundState={account:null,bal:0,unknown:false,scope:'trail'}
+function fundEdges(){
+ const rows=E.map(([from,to,amount,time],i)=>({id:db.tx[i],from,to,amount,time}))
+ const ids=trail(cur).slice().sort((a,b)=>rows[a].time-rows[b].time)
+ const paths=new Map(),options=[]
+ for(const i of ids){
+  const r=rows[i],prior=paths.get(r.from)
+  const p=prior&&prior.at(-1).time<r.time?[...prior,r]:[r]
+  if(p.length>1)options.push(p)
+  if(p.length>(paths.get(r.to)?.length||0))paths.set(r.to,p)
+ }
+ if(!options.length)for(const i of ids.slice(0,100)){
+  const r=rows[i],credit=rows.findLast(e=>e.to===r.from&&e.time<r.time)
+  if(credit)options.push([credit,r])
+ }
+ options.sort((a,b)=>b.length-a.length)
+ return {rows,edges:options[0]||null}
+}
+function computeFloor(history,edges){
+ const delta=new Map(),floor=new Map()
+ const stop=edges.at(-1).time
+ for(const r of history){
+  if(r.time>stop)break
+  const v=Math.round(r.amount*100)
+  delta.set(r.from,(delta.get(r.from)||0)-v)
+  delta.set(r.to,(delta.get(r.to)||0)+v)
+  floor.set(r.from,Math.max(floor.get(r.from)||0,-delta.get(r.from)))
+ }
+ return floor
+}
+function explorerMarkup(){
+ const {rows,edges}=fundEdges()
+ if(!edges)return ''
+ const target=edges.at(-1),seed=edges[0],maxBal=Math.round(target.amount*100)/100
+ if(fundState.account!==cur.id){
+  fundState={account:cur.id,bal:Math.round(maxBal*0.435/100)*100||Math.round(maxBal/2),unknown:false,scope:'trail'}
+ }
+ const sliderMax=maxBal,bal=Math.min(sliderMax,Math.max(0,fundState.bal))
+ const label='Own cash at '+target.from+' before '+seed.id
+ return '<section class="panel gap" style="overflow:visible"><div class="between k" style="border-bottom:1px solid var(--edge)"><div class="flex" style="gap:8px"><h2>Attribution explorer'+infoTip('Drag the slider to test how much cash '+target.from+' already held before '+seed.id+'. Runs the real flow solver (ledger.js) in integer paise. Assumes complete INR records and no overdrafts.')+'</h2></div><div class="modeSwitch" role="group" aria-label="Ledger scope"><button type="button" class="'+(fundState.scope==='trail'?'active':'')+'" onclick="setFundScope(\'trail\')">Selected trail</button><button type="button" class="'+(fundState.scope==='full'?'active':'')+'" onclick="setFundScope(\'full\')">Full ledger</button></div></div>'+
+ '<div class="fundExplorer" style="margin:0;border:0;border-radius:0">'+
+ '<div class="fundControls"><span class="over">'+esc(label)+'</span><div class="fundVal" id="fundVal">'+(fundState.unknown?'Unknown':usd(bal))+'</div>'+
+ '<input type="range" id="fundSlider" class="fundSlider" aria-label="'+esc(label)+'" min="0" max="'+sliderMax+'" step="1" value="'+bal+'" '+(fundState.unknown?'disabled':'')+' oninput="onFundSlide(+this.value)">'+
+ '<div class="fundScale"><span>₹0</span><span>'+usd(sliderMax)+'</span></div>'+
+ '<div class="fundPresets" role="group" aria-label="Quick balance presets">'+
+ '<button type="button" id="fp0" onclick="setFundPreset(0)">₹0</button>'+
+ '<button type="button" id="fpMid" onclick="setFundPreset('+Math.round(sliderMax/2)+')">'+usd(Math.round(sliderMax/2))+'</button>'+
+ '<button type="button" id="fpFull" onclick="setFundPreset('+sliderMax+')">'+usd(sliderMax)+'</button>'+
+ '<button type="button" id="fpUnk" class="warnBtn" onclick="toggleFundUnknown()">Unknown</button>'+
+ '</div></div>'+
+ '<div class="fundResult"><div class="fundHead"><span class="over">'+esc(target.id)+' · '+esc(target.from)+' → '+esc(target.to)+' ('+usd(maxBal)+')</span><span class="metaLine" style="margin:0" id="fundScopeNote"></span></div>'+
+ '<div class="fundRangeText" id="fundRange">—</div>'+
+ '<div class="attrBar" id="attrBar" role="img" aria-label="Possible funding range"></div>'+
+ '<div class="attrLegend"><div class="row" style="gap:14px"><span class="attrKey"><i class="attrSwatch sw-must"></i>From '+esc(seed.id)+'</span><span class="attrKey"><i class="attrSwatch sw-maybe"></i>Could be either</span><span class="attrKey"><i class="attrSwatch sw-not"></i>Earlier funds</span></div><span class="statusLabel" id="fundVerdict"></span></div></div>'+
+ '</div></section>'
+}
+function updateFundExplorer(){
+ const bar=$('attrBar');if(!bar)return
+ const {rows,edges}=fundEdges();if(!edges)return
+ const target=edges.at(-1),seed=edges[0],total=target.amount
+ const bal=Math.min(total,Math.max(0,fundState.bal))
+ const valEl=$('fundVal'),slider=$('fundSlider'),rangeEl=$('fundRange'),verdictEl=$('fundVerdict'),noteEl=$('fundScopeNote')
+ valEl.textContent=fundState.unknown?'Unknown':usd(bal)
+ slider.disabled=fundState.unknown
+ slider.value=String(bal)
+ $('fp0').classList.toggle('active',!fundState.unknown&&bal===0)
+ $('fpMid').classList.toggle('active',!fundState.unknown&&bal===Math.round(total/2))
+ $('fpFull').classList.toggle('active',!fundState.unknown&&bal===total)
+ $('fpUnk').classList.toggle('active',fundState.unknown)
+ if(fundState.unknown){
+  rangeEl.textContent='Withheld — balance missing'
+  rangeEl.className='fundRangeText is-unknown'
+  bar.innerHTML='<div class="attrSeg attrUnknown">Request opening balance statement for '+esc(target.from)+'</div>'
+  bar.setAttribute('aria-label','Attribution withheld due to missing opening balance')
+  verdictEl.className='statusLabel is-mid'
+  verdictEl.innerHTML='<i class="statusDot" aria-hidden="true"></i>Safeguard active · no guess made'
+  noteEl.textContent='Statement required'
+  return
+ }
+ const history=fundState.scope==='trail'?edges:rows
+ const floor=computeFloor(history,edges)
+ const accts=[...new Set(history.filter(r=>r.time<=target.time).flatMap(r=>[r.from,r.to]))]
+ const balances=Object.fromEntries(accts.map(a=>[a,(floor.get(a)||0)/100]))
+ balances[target.from]=((floor.get(target.from)||0)/100)+bal
+ const res=trace(history,edges,balances,true)
+ noteEl.textContent=fundState.scope==='trail'?'Other accounts at pre-trail min':'Includes earlier ledger credits'
+ if(res.status!=='ok'){
+  rangeEl.textContent='Unknown'
+  rangeEl.className='fundRangeText is-unknown'
+  bar.innerHTML='<div class="attrSeg attrUnknown">'+esc(res.reason)+'</div>'
+  verdictEl.className='statusLabel is-mid'
+  verdictEl.innerHTML='<i class="statusDot" aria-hidden="true"></i>Solver halted · verify records'
+  return
+ }
+ const mustPct=Math.max(0,Math.min(100,(res.min/total)*100))
+ const maybePct=Math.max(0,Math.min(100-mustPct,((res.max-res.min)/total)*100))
+ const notPct=Math.max(0,100-mustPct-maybePct)
+ const exact=res.min===res.max
+ rangeEl.textContent=exact?usd(res.min)+' from '+seed.id:usd(res.min)+' – '+usd(res.max)+' possible'
+ rangeEl.className='fundRangeText'+(exact&&res.min>0?' is-exact':'')
+ bar.innerHTML='<div class="attrSeg attrMust" style="width:'+mustPct.toFixed(2)+'%">'+(mustPct>=20?usd(res.min):'')+'</div><div class="attrSeg attrMaybe" style="width:'+maybePct.toFixed(2)+'%">'+(maybePct>=24?'± '+usd(res.max-res.min):'')+'</div><div class="attrSeg attrNot" style="width:'+notPct.toFixed(2)+'%"></div>'
+ bar.setAttribute('aria-label',rangeEl.textContent+' out of '+usd(total))
+ if(exact&&res.min>0){
+  verdictEl.className='statusLabel is-low'
+  verdictEl.innerHTML='<i class="statusDot" aria-hidden="true"></i>Exact match (no-overdraft rule)'
+ }else if(res.min===0){
+  verdictEl.className='statusLabel is-mid'
+  verdictEl.innerHTML='<i class="statusDot" aria-hidden="true"></i>Could be 100% earlier funds'
+ }else{
+  verdictEl.className='statusLabel is-mid'
+  verdictEl.innerHTML='<i class="statusDot" aria-hidden="true"></i>Partial range · confirm statement'
+ }
+}
+function onFundSlide(v){fundState.unknown=false;fundState.bal=v;updateFundExplorer()}
+function setFundPreset(v){fundState.unknown=false;fundState.bal=v;updateFundExplorer()}
+function toggleFundUnknown(){fundState.unknown=!fundState.unknown;updateFundExplorer()}
+function setFundScope(s){fundState.scope=s;go('Funding')}
 function funding(){
  current=trail(cur)
  return title('Source of funds · '+cur.id,'Evidence gate for attribution — never guesses when balances are missing.',btn('Open case',"go('Case')"))+
  flowStrip(2)+
- '<div class="gateGrid"><div class="gateCard"><span class="gateNum">1</span><b>Active trail</b><small>'+current.length+' transfers selected for '+cur.id+'.</small></div><div class="gateCard"><span class="gateNum">2</span><b>Opening balances</b><small>Enter known pre-transfer INR balances — leave blank if unknown.</small></div><div class="gateCard"><span class="gateNum">3</span><b>Honest result</b><small>Shows ₹Min–₹Max range, or stops to request bank statements.</small></div></div>'+
  hopStrip(current)+
+ explorerMarkup()+
  '<section class="panel pad gap"><div class="between"><div><h2>Challenge the evidence</h2><small>'+reasonShort(cur)+'</small></div>'+btn('How much could be the same money?','checkFunds()','primary')+'</div><details class="compactSummary"><summary>Full summary & limits</summary><p>'+story(cur)+'</p></details><div class="scroll gap">'+ledger(current)+'</div></section>'
 }
 function dataPage(){if(db.custom)return title('Imported ledger','Synthetic records only',btn('Download CSV','csv()'))+stats([['Accounts',all.length,'Active import'],['Transfers',E.length,'INR'],['Processing',db.elapsed+' ms','Ingestion through scoring'],['Window',db.window+' min','Fan threshold '+db.fan]])+'<div class="pipeStrip"><div class="pipeNode"><b>1. CSV Ledger</b><small>Minutes '+E[0][3]+'–'+E.at(-1)[3]+'</small></div><div class="pipeNode"><b>2. Validate</b><small>Positive INR · unique IDs</small></div><div class="pipeNode"><b>3. Graph Search</b><small>≤6 hops · 160 ext/start</small></div><div class="pipeNode"><b>4. Score & Review</b><small>Separate label evaluation</small></div></div>';return title('Data workspace','Synthetic records only')+stats([['Benchmark accounts',metrics.accounts,'Synthetic generator'],['Benchmark transfers',num(metrics.total),'60 days · seed '+metrics.seed],['Active ledger',num(E.length),db.custom?'Imported data':'Held-out transfers'],['Account graph',num(all.length),'Scored accounts']])+'<div class="pipeStrip"><div class="pipeNode"><b>1. CSV Ledger</b><small>Sender, payee, INR, minute</small></div><div class="pipeNode"><b>2. Validate</b><small>DuckDB checks & totals</small></div><div class="pipeNode"><b>3. Network Graph</b><small>Louvain · ≤6 hops</small></div><div class="pipeNode"><b>4. Score & Queue</b><small>Human reviews every alert</small></div></div><div class="grid half gap"><section class="panel pad"><h2>Actions</h2><div class="row gap">'+btn('Open queue →',"go('Queue')",'primary')+btn('Export active CSV',"csv()")+'</div><small style="margin-top:10px">'+(webMode?'Use Import ledger in the top bar to load a synthetic CSV.':'This offline preview holds the scored snapshot.')+'</small></section><section class="panel pad">'+speedPanel()+'<details class="compactSummary"><summary>Scope and limitations</summary><p>Uses account behaviour, Louvain groups, and one-hop exposure. Search is bounded to 6 hops. Live scoring accepts up to 60,000 transfers. Scores prioritize review and never prove wrongdoing.</p></details></section></div>'}
@@ -207,7 +324,7 @@ function go(p){
  const renderTab=k=>{const active=k===(p==='Case'?'Cases':p);return '<button class="'+(active?'on':'')+'" '+(active?'aria-current="page"':'')+' onclick="go(\''+k+'\')">'+(({Funding:'Source of funds',Controls:'Legitimate lookalikes'})[k]||k)+'</button>'}
  $('nav').innerHTML=primaryOrder.map(renderTab).join('')+(supportOrder.length?'<span class="navSep" aria-hidden="true"></span>':'')+supportOrder.map(renderTab).join('')
  $('main').innerHTML=(db.truncated?'<p class=notice>Search limit reached. Some paths may be missing.</p>':'')+(db.change?'<div class="notice">What-if scenario · '+db.change.tx+' excluded · Use Restore original to undo</div>':'')+views[p]()+'<footer><span><strong>Tracewise</strong> · Review support only. Verify source records before escalation.</span><span>Export notes before changing datasets.</span></footer>'
- if(p=='Validation')db.custom?scoreLabels():evaluateCut();if(p=='Queue')refreshRows();if(p=='Case')paint();runMotion();window.scrollTo({top:0,behavior:'instant'})
+ if(p=='Validation')db.custom?scoreLabels():evaluateCut();if(p=='Queue')refreshRows();if(p=='Case')paint();if(p=='Funding')updateFundExplorer();runMotion();window.scrollTo({top:0,behavior:'instant'})
 }
 const reducedMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 function animateListRows(){
