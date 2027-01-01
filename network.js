@@ -13,6 +13,7 @@
     zoom: 1,
     drag: null,
     selected: null, // { type: 'node'|'edge', key }
+    hulls: [], // [{label, x, y, w, h, external}]
     nodes: [],
     edges: [], // bundled edges
     nodeMap: Object.create(null),
@@ -169,56 +170,61 @@
     return pos;
   }
 
-  function layoutCommunity(nodes, edges) {
+  function layoutCommunity(nodes) {
     const pos = Object.create(null);
-    const n = nodes.length;
-    // Deterministic seeded circle start (same-group inner ring, cross-group outer ring)
-    nodes.forEach((id, i) => {
-      const cross = A[id] && A[id].group !== cur.group;
-      const r = id === cur.id ? 0 : cross ? 168 : 118 + (i % 3) * 18;
-      const ang = (i * 2 * Math.PI) / Math.max(1, n) - Math.PI / 2;
-      pos[id] = [W / 2 + r * Math.cos(ang), H / 2 + r * Math.sin(ang)];
+    const hulls = [];
+    const own = nodes.filter(id => id !== cur.id && A[id]?.group === cur.group);
+    const ext = nodes.filter(id => id !== cur.id && A[id]?.group !== cur.group);
+    const hasExt = ext.length > 0;
+
+    // Left / Main Zone: focal account's own Louvain community (generous spacing, zero crowding)
+    const ownX = hasExt ? 320 : W / 2;
+    const ownW = hasExt ? 540 : 720;
+    const ownH = H - 56;
+    const ownLeft = ownX - ownW / 2;
+    hulls.push({ label: `Group C${cur.group} · this community`, x: ownLeft, y: 28, w: ownW, h: ownH, external: false });
+
+    pos[cur.id] = [ownX, H / 2 + 6];
+    const rx = Math.min(hasExt ? 195 : 265, Math.max(120, own.length * 30));
+    const ry = Math.min(132, Math.max(96, own.length * 16));
+    own.forEach((id, i) => {
+      const ang = (i * 2 * Math.PI) / Math.max(1, own.length) - Math.PI / 2;
+      pos[id] = [ownX + rx * Math.cos(ang), H / 2 + 6 + ry * Math.sin(ang)];
     });
-    // Lightweight deterministic force relaxation (65 iterations)
-    for (let it = 0; it < 65; it++) {
-      const fx = Object.create(null), fy = Object.create(null);
-      for (const id of nodes) { fx[id] = 0; fy[id] = 0; }
-      for (let i = 0; i < n; i++) {
-        for (let j = i + 1; j < n; j++) {
-          const u = nodes[i], v = nodes[j];
-          let dx = pos[u][0] - pos[v][0], dy = pos[u][1] - pos[v][1];
-          let d2 = dx * dx + dy * dy + 1;
-          const d = Math.sqrt(d2);
-          const rep = 10500 / d2;
-          fx[u] += (dx / d) * rep; fy[u] += (dy / d) * rep;
-          fx[v] -= (dx / d) * rep; fy[v] -= (dy / d) * rep;
-          // Hard minimum separation so node circles + risk badges never crowd
-          if (d < 104) {
-            const push = (104 - d) * 0.28;
-            fx[u] += (dx / d) * push; fy[u] += (dy / d) * push;
-            fx[v] -= (dx / d) * push; fy[v] -= (dy / d) * push;
-          }
-        }
+
+    // Right Zone: external communities grouped cleanly by group ID (bridge arrows cross left → right!)
+    if (hasExt) {
+      const byGroup = new Map();
+      for (const id of ext) {
+        const g = A[id]?.group ?? "?";
+        if (!byGroup.has(g)) byGroup.set(g, []);
+        byGroup.get(g).push(id);
       }
-      for (const e of edges) {
-        const u = e.from, v = e.to;
-        if (!pos[u] || !pos[v]) continue;
-        const dx = pos[v][0] - pos[u][0], dy = pos[v][1] - pos[u][1];
-        const d = Math.hypot(dx, dy) || 1;
-        const target = e.cross ? 185 : 122;
-        const att = (d - target) * 0.045;
-        fx[u] += (dx / d) * att; fy[u] += (dy / d) * att;
-        fx[v] -= (dx / d) * att; fy[v] -= (dy / d) * att;
-      }
-      for (const id of nodes) {
-        // Gentle pull toward center (keeps focal account near center)
-        const pull = id === cur.id ? 0.14 : 0.018;
-        fx[id] += (W / 2 - pos[id][0]) * pull;
-        fy[id] += (H / 2 - pos[id][1]) * pull;
-        pos[id][0] = Math.max(58, Math.min(W - 58, pos[id][0] + Math.max(-18, Math.min(18, fx[id]))));
-        pos[id][1] = Math.max(58, Math.min(H - 58, pos[id][1] + Math.max(-18, Math.min(18, fy[id]))));
-      }
+      const groups = [...byGroup.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+      const extLeft = 656, extW = 266;
+      const availH = H - 56;
+      const gap = 14;
+      const totalItems = ext.length;
+      let cursorY = 28;
+      groups.forEach(([g, members], gi) => {
+        const shareH = groups.length === 1
+          ? availH
+          : Math.max(96, ((availH - gap * (groups.length - 1)) * members.length) / Math.max(1, totalItems));
+        hulls.push({ label: `Group C${g} · external`, x: extLeft, y: cursorY, w: extW, h: shareH, external: true });
+        const cols = members.length <= 2 ? 1 : 2;
+        const rows = Math.ceil(members.length / cols);
+        members.forEach((id, mi) => {
+          const col = mi % cols, row = Math.floor(mi / cols);
+          const x = cols === 1 ? extLeft + extW / 2 : extLeft + 74 + col * 118;
+          const topPad = 48;
+          const innerH = Math.max(1, shareH - topPad - 26);
+          const y = rows === 1 ? cursorY + topPad + innerH / 2 : cursorY + topPad + (row * innerH) / (rows - 1);
+          pos[id] = [x, y];
+        });
+        cursorY += shareH + gap;
+      });
     }
+    state.hulls = hulls;
     return pos;
   }
 
@@ -295,9 +301,10 @@
       const labelTxt = isPay ? (e.count > 1 ? `${e.count}× · ${fmtShortInr(e.total)}` : fmtShortInr(e.total)) : "";
       const sel = state.selected?.type === "edge" && state.selected.key === e.key;
       const animCls = (typeof timer !== "undefined" && timer && isPay) ? " twFlowAnim" : "";
+      const opacity = mode === "Community" ? (e.cross ? 0.85 : 0.36) : 0.9;
       return `<g class="twEdge${sel ? " is-sel" : ""}" data-ekey="${esc(e.key)}" data-from="${esc(e.from)}" data-to="${esc(e.to)}">
         <path d="${d}" fill="none" stroke="transparent" stroke-width="14" class="twHit"/>
-        <path d="${d}" fill="none" stroke="${color}" stroke-width="${width.toFixed(2)}" ${isPay ? "" : 'stroke-dasharray="5 5"'} stroke-opacity="${mode === "Community" ? 0.68 : 0.9}" ${marker ? `marker-end="${marker}"` : ""} class="twLine${animCls}"/>
+        <path d="${d}" fill="none" stroke="${color}" stroke-width="${width.toFixed(2)}" ${isPay ? "" : 'stroke-dasharray="5 5"'} stroke-opacity="${opacity}" ${marker ? `marker-end="${marker}"` : ""} class="twLine${animCls}"/>
         ${isPay && showLabels ? `<g class="twEdgeLabel" transform="translate(${mx.toFixed(1)} ${my.toFixed(1)})"><rect x="${-(labelTxt.length * 3.7 + 7).toFixed(1)}" y="-10" width="${(labelTxt.length * 7.4 + 14).toFixed(1)}" height="20" rx="4" fill="#101215" stroke="${color}" stroke-opacity="0.55" stroke-width="1"/><text text-anchor="middle" y="3.5" fill="#f0f2f5" font-size="11" font-family="ui-monospace,Consolas,monospace">${esc(labelTxt)}</text></g>` : ""}
       </g>`;
     }).join("");
@@ -332,12 +339,17 @@
       </g>`;
     }).join("");
 
+    const hullParts = (state.hulls || []).map(h =>
+      `<g class="twHull"><rect x="${h.x.toFixed(1)}" y="${h.y.toFixed(1)}" width="${h.w.toFixed(1)}" height="${h.h.toFixed(1)}" rx="12" fill="${h.external ? "rgba(240,184,74,0.035)" : "rgba(255,255,255,0.02)"}" stroke="${h.external ? "rgba(240,184,74,0.34)" : "#2f3540"}" stroke-width="1.2" stroke-dasharray="${h.external ? "5 4" : "none"}"/><text x="${(h.x + 14).toFixed(1)}" y="${(h.y + 20).toFixed(1)}" fill="${h.external ? "#f0b84a" : "#9aa3af"}" font-size="11" font-weight="600" font-family="ui-monospace,Consolas,monospace">${esc(h.label)}</text></g>`
+    ).join("");
+
     return `<defs>
       <marker id="twArrTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#4fd1be"/></marker>
       <marker id="twArrRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#ff9d8a"/></marker>
       <marker id="twArrAmb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L10 5L0 10Z" fill="#f0b84a"/></marker>
     </defs>
     <g id="twViewport" transform="translate(${state.pan.x.toFixed(1)} ${state.pan.y.toFixed(1)}) scale(${state.zoom.toFixed(3)})">
+      <g class="twHulls">${hullParts}</g>
       <g class="twEdges">${edgeParts}</g>
       <g class="twNodes">${nodeParts}</g>
     </g>`;
@@ -442,11 +454,12 @@
       state.pan = { x: 0, y: 0 };
       state.zoom = 1;
       state.selected = null;
+      state.hulls = [];
       const isCycle = mode === "Trail" && Boolean(cur.f.cycle);
       state.pos = mode === "Links"
         ? layoutLinks(nodes)
         : mode === "Community"
-          ? layoutCommunity(nodes, edges)
+          ? layoutCommunity(nodes)
           : layoutTrail(nodes, edges, isCycle);
     }
 
