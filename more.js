@@ -9,16 +9,16 @@ function caseTitle(c){
  const times=events.map(e=>e[3]),v=events.reduce((s,e)=>s+Math.round(e[2]*100),0)/100
  return n+' accounts · '+usd(v)+' gross in '+(Math.max(...times)-Math.min(...times))+' min'
 }
-function cases(){return title('Network cases','Trails sharing transfer IDs form a case. Gross totals count each hop. Open an account to inspect its trail.')+db.cases.map(c=>'<details class="panel pad gap"><summary><b>'+caseTitle(c)+'</b> · '+c.ids.length+' transfers · '+tag('Peak '+A[c.members[0]].score.toFixed(1),'info')+'</summary><p>'+c.ids.map(i=>db.tx[i]).join(', ')+'</p>'+table(['Account','Role','Signals','Score'],c.members.map(x=>tr([x,A[x].role,badges(A[x]),A[x].score.toFixed(2)],x)))+'</details>').join('')}
+function cases(){return title('Network cases','Trails sharing transfer IDs form a case. Open any account to replay its trail.')+db.cases.map(c=>{const ev=c.ids.map(i=>E[i]),times=ev.map(e=>e[3]),span=Math.max(...times)-Math.min(...times),n=new Set(ev.flatMap(e=>e.slice(0,2))).size,gross=ev.reduce((s,e)=>s+Math.round(e[2]*100),0)/100,peak=A[c.members[0]].score;return '<details class="panel pad gap"><summary><span class="caseHead"><span><b>'+usd(gross)+' gross in '+span+' min</b></span><span class="metaLine" style="margin-top:0"><span>'+n+' accounts</span><span class="metaSep">·</span><span>'+c.ids.length+' transfers</span><span class="metaSep">·</span><span class="'+(peak>=db.threshold?'red':'sea')+'"><b>Peak '+peak.toFixed(1)+'</b></span></span></span></summary><div class="txChips">'+c.ids.map(i=>'<span class="txChip">'+db.tx[i]+'</span>').join('')+'</div><div class="scroll gap">'+table(['Account','Role','Signals','Score'],c.members.map(x=>tr([x,A[x].role,sigText(A[x]),'<b class="'+(A[x].alert?'red':'sea')+'">'+A[x].score.toFixed(2)+'</b>'],x)))+'</div></details>'}).join('')}
 function influence(a){
  let d=new Map
  for(let i of a.ids){let [x,y]=E[i],b=x===a.id?y:x;if(!d.has(b))d.set(b,[]);d.get(b).push(i)}
  let rows=[...d].map(([b,ids])=>{let f=A[b].f,seed=f.cycle>=3||f.hops>=3&&f.passThrough>=.9,w=ids.length/a.ids.length;return [b,ids,w,seed?12*w:0]}).sort((x,y)=>y[3]-x[3])
- return '<div class=pad><h2>Feature sensitivity · one hop</h2><p>Score '+a.score.toFixed(2)+' → '+a.without.toFixed(2)+' with propagation set to zero. '+((a.without>=db.threshold)!=a.alert?'Crosses':'Does not cross')+' cutoff '+db.threshold.toFixed(2)+'. Other features stay fixed.</p><p>Raw feature '+a.f.propagation+' / 12. Cycle or active chain neighbours contribute 12 × their transfer share. TreeSHAP effects are separate log odds.</p><div class=scroll>'+table(['Neighbour','Transfer IDs','Weight','Units'],rows.map(([b,ids,w,u])=>tr([b,ids.map(i=>db.tx[i]).join(', '),pct(w),u.toFixed(3)+' <progress max="12" value="'+u+'"></progress>'],b)))+'</div></div>'
+ return '<div class=pad><h2>Feature sensitivity · one hop</h2><p>Score '+a.score.toFixed(2)+' → '+a.without.toFixed(2)+' with propagation set to zero. '+((a.without>=db.threshold)!=a.alert?'Crosses':'Does not cross')+' cutoff '+db.threshold.toFixed(2)+'. Other features stay fixed.</p><p>Raw feature '+a.f.propagation+' / 12. Cycle or active chain neighbours contribute 12 × their transfer share. TreeSHAP effects are separate log odds.</p><div class="scroll gap">'+table(['Neighbour','Transfer IDs','Weight','Units'],rows.map(([b,ids,w,u])=>tr([b,ids.map(i=>db.tx[i]).join(', '),pct(w),u.toFixed(3)+' <progress max="12" value="'+u+'"></progress>'],b)))+'</div></div>'
 }
 let cutoff=null
 function evaluation(){
- return '<section class="panel pad gap"><div class=between><h2>Explore the synthetic holdout</h2>'+btn('Reset thresholds','cutoff=null;go(\'Validation\')')+'</div><label class=flex>Graph cutoff <input class=range type=range min=0 max=100 step=.01 value="'+(cutoff??metrics.models['Graph + behaviour'].threshold*100)+'" oninput="cutoff=+this.value;evaluateCut()"><b id=cut></b></label><div id=result></div></section><h2 class=gap>Frozen benchmark · original thresholds</h2>'
+ return '<section class="panel pad gap evalPanel"><div class=between><h2>Explore the synthetic holdout'+infoTip('Same 50 reviews per model. Ties use ascending account ID. The slider changes only the Graph + behaviour row. Case decisions stay at the saved cutoff.')+'</h2>'+btn('Reset thresholds','cutoff=null;go(\'Validation\')')+'</div><label class="controlRow">Graph cutoff <input class=range type=range min=0 max=100 step=.01 value="'+(cutoff??metrics.models['Graph + behaviour'].threshold*100)+'" oninput="cutoff=+this.value;evaluateCut()"><b id=cut></b></label><div id=result></div></section><h2 class=gap>Frozen benchmark · original thresholds</h2>'
 }
 function evaluateCut(){
  let buttons='',counts=[]
@@ -33,13 +33,11 @@ function evaluateCut(){
  return tr([name,(limit*100).toFixed(2),tp.length,fp.length,fn.length,tn,div(tp.length,tp.length+fp.length),div(tp.length,total),div(2*tp.length,2*tp.length+fp.length+fn.length),div(fp.length,fp.length+tn),div(hits,50),div(hits,total)])
  })
  const [base,g]=counts
- $('result').innerHTML=metricStory(g.tp,g.fp,g.fn,base)+'<div class=scroll>'+table(['Model','Cut','TP','FP','FN','TN','Precision','Recall','F1','FPR','P@50','R@50'],rows)+'</div><small>Same 50 reviews per model. Ties use ascending account ID. Slider changes only the graph row. Case decisions use the original cutoff.</small><div class="row gap">'+buttons+'</div>'
+ $('result').innerHTML=metricStory(g.tp,g.fp,g.fn,base)+'<div class="scroll gap">'+table(['Model','Cut','TP','FP','FN','TN','Precision','Recall','F1','FPR','P@50','R@50'],rows)+'</div><div class="row gap">'+buttons+'</div>'
 }
 function metricStory(tp,fp,fn,base){
- const change=(a,b)=>a===b?'stay at '+a:(b<a?'fall':'rise')+' from '+a+' to '+b
- return '<section class="panel pad gap"><h3>'+(tp+fp)+' alerts · '+tp+' correct · '+fp+' false · '+fn+' planted accounts missed</h3>'+
- (base?'<p>With graph signals, false alerts '+change(base.fp,fp)+' and misses '+change(base.fn,fn)+'. Each model uses its displayed cutoff.</p>':'')+
- '<small>Precision measures how many alerts match planted accounts. Recall measures how many planted accounts we caught. False-alert rate measures how many legitimate accounts were flagged.</small></section>'
+ const tip=infoTip('Precision: how many alerts match planted accounts. Recall: how many planted accounts were caught. False-alert rate: how many legitimate accounts were flagged. Each model uses its displayed cutoff.')
+ return '<div class="metricBar" aria-label="Evaluation summary"><span class="metricSeg"><b>'+(tp+fp)+' alerts</b></span><span class="metricSeg good"><b>'+tp+'</b> correct</span><span class="metricSeg bad"><b>'+fp+'</b> false</span><span class="metricSeg warn"><b>'+fn+'</b> missed</span>'+(base?'<span class="metricSeg good">FP <b>'+base.fp+' to '+fp+'</b></span><span class="metricSeg">FN <b>'+base.fn+' to '+fn+'</b></span>':'')+tip+'</div>'
 }
 function speedPanel(){
  const d=diagnosis
