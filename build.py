@@ -10,7 +10,7 @@ def read(name):
 
 def render(data=None, website=False):
     page = read("ui.html").replace("</style>", read("design.css") + read("theme.css") + "</style>")
-    scripts = "\n".join(read(name) for name in ("fifo.js", "records.js", "web.js", "desk.js", "lab.js", "explore.js", "ui.js"))
+    scripts = "\n".join(read(name) for name in ("fifo.js", "records.js", "web.js", "desk.js", "lab.js", "explore.js", "network.js", "ui.js"))
     page = page.replace("/*MORE*/", read("more.js")).replace("/*LEDGER*/", read("ledger.js")).replace("/*CODE*/", scripts)
     multiseed = read("eval/multiseed.json") if (P / "eval/multiseed.json").exists() or (P / "eval_multiseed.json").exists() else "{}"
     inject = (

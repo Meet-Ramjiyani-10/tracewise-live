@@ -12,9 +12,46 @@ function story(a){
  const line=s&&!a.f.cycle?s.origin+(s.credit?' received '+usd(s.credit)+' and':'')+' sent '+usd(s.sent)+' along '+s.n+' branches. '+usd(s.merged)+' reached '+s.dest+(s.credit?' ('+pct(s.merged/s.credit)+' of the incoming payment)':'')+'.':a.f.cycle?usd(E[p[0]][2])+' left '+E[p[0]][0]+' and '+usd(E[p.at(-1)][2])+' returned.':reason(a)+'.'
  return line+' Trail '+db.tx[p[0]]+' to '+db.tx[p.at(-1)]+' spans '+span+' min. Gross amounts do not prove attribution. Check settlement or refund records.'
 }
+function hopStrip(ids){
+ const list=ids.slice(0,6)
+ if(!list.length)return ''
+ const items=list.map((i,j)=>{const [a,b,v]=E[i];return (j===0?'<span class="hopNode'+(a===cur.id?' focus':'')+'">'+esc(a)+'</span>':'')+'<span class="hopArrow" aria-hidden="true">─ '+esc(usd(v))+' →</span><span class="hopNode'+(b===cur.id?' focus':'')+'">'+esc(b)+'</span>'}).join('')
+ return '<div class="hopStrip" aria-label="Transfer sequence summary">'+items+(ids.length>6?'<span class="hopArrow">+'+(ids.length-6)+' more</span>':'')+'</div>'
+}
+let fundState={account:null,bal:0,unknown:true,scope:'trail'}
+function fundEdges(){
+ const rows=E.map(([from,to,amount,time],i)=>({id:db.tx[i],from,to,amount,time}))
+ const ids=current.slice().sort((a,b)=>rows[a].time-rows[b].time)
+ const paths=new Map(),options=[]
+ for(const i of ids){
+  const r=rows[i],prior=paths.get(r.from)
+  const p=prior&&prior.at(-1).time<r.time?[...prior,r]:[r]
+  if(p.length>1)options.push(p)
+  if(p.length>(paths.get(r.to)?.length||0))paths.set(r.to,p)
+ }
+ if(!options.length)for(const i of ids.slice(0,100)){
+  const r=rows[i],credit=rows.findLast(e=>e.to===r.from&&e.time<r.time)
+  if(credit)options.push([credit,r])
+ }
+ options.sort((a,b)=>b.length-a.length)
+ return {rows,edges:options[0]||null}
+}
+function computeFloor(history,edges){
+ const delta=new Map(),floor=new Map()
+ const stop=edges.at(-1).time
+ for(const r of history){
+  if(r.time>stop)break
+  const v=Math.round(r.amount*100)
+  delta.set(r.from,(delta.get(r.from)||0)-v)
+  delta.set(r.to,(delta.get(r.to)||0)+v)
+  floor.set(r.from,Math.max(floor.get(r.from)||0,-delta.get(r.from)))
+ }
+ return floor
+}
 function inlineFundsCard(){
  const ids=current.slice()
  if(!ids.length)return ''
+ const {edges}=fundEdges()
  const accounts=[...new Set(ids.flatMap(i=>E[i].slice(0,2)))]
  const maxT=E[ids.at(-1)][3]
  const delta=new Map(),floor=new Map()
@@ -26,8 +63,89 @@ function inlineFundsCard(){
   floor.set(from,Math.max(floor.get(from)||0,-delta.get(from)))
  }
  const chips=accounts.slice(0,6).map(a=>'<span class="floorChip">'+esc(a)+': min '+esc(usd((floor.get(a)||0)/100))+'</span>').join('')
- return '<section class="fundsCard" id="fundsSection"><div class="between"><div><h3>Source of funds · opening-balance uncertainty</h3><small>Exact integer-paise bounds require verified opening balances (separate from the FIFO estimate above). Below are minimum no-overdraft floors — not true balances.</small></div><div class="row">'+(webMode?btn('Evidence lab','openLab()'):'')+btn('Calculate bounds','checkFunds()','primary')+'</div></div><div class="fundsFloors">'+chips+(accounts.length>6?'<span class="floorChip">+'+(accounts.length-6)+' more</span>':'')+'</div></section>'
+ let explorer=''
+ if(edges){
+  const target=edges.at(-1),seed=edges[0],maxBal=Math.round(target.amount*100)/100
+  if(fundState.account!==cur.id){
+   // Safe default: ALWAYS start at Unknown so investigators never mistake an assumed balance for fact.
+   fundState={account:cur.id,bal:0,unknown:true,scope:'trail'}
+  }
+  const bal=Math.min(maxBal,Math.max(0,fundState.bal))
+  const label='Hypothetical extra cash at '+target.from+' before '+seed.id
+  explorer='<div class="fundExplorer">'+
+   '<div class="fundControls"><span class="over">'+esc(label)+'</span><div class="fundVal" id="fundVal">'+(fundState.unknown?'Unknown':esc(usd(bal)))+'</div>'+
+   '<input type="range" id="fundSlider" class="fundSlider" aria-label="'+esc(label)+'" min="0" max="'+maxBal+'" step="1" value="'+bal+'" '+(fundState.unknown?'disabled':'')+' oninput="onFundSlide(+this.value)">'+
+   '<div class="fundScale"><span>₹0.00</span><span>'+esc(usd(maxBal))+'</span></div>'+
+   '<div class="fundPresets" role="group" aria-label="What-if balance presets">'+
+   '<button type="button" id="fp0" onclick="setFundPreset(0)">₹0</button>'+
+   '<button type="button" id="fpMid" onclick="setFundPreset('+Math.round(maxBal/2)+')">'+esc(usd(Math.round(maxBal/2)))+'</button>'+
+   '<button type="button" id="fpFull" onclick="setFundPreset('+maxBal+')">'+esc(usd(maxBal))+'</button>'+
+   '<button type="button" id="fpUnk" class="active" onclick="setFundUnknown()">Unknown</button></div></div>'+
+   '<div class="fundResult"><div class="fundHead"><span class="over">'+esc(target.id)+' · '+esc(target.from)+' → '+esc(target.to)+' ('+esc(usd(maxBal))+')</span><span class="muted" id="fundScopeNote"></span></div>'+
+   '<div class="fundRangeText is-unknown" id="fundRange">Withheld — balance unknown</div>'+
+   '<div class="attrBar" id="attrBar" role="img" aria-label="Attribution range bar"></div>'+
+   '<div class="attrLegend"><div class="row" style="gap:10px"><span class="attrKey"><i class="attrSwatch sw-must"></i>From '+esc(seed.id)+'</span><span class="attrKey"><i class="attrSwatch sw-maybe"></i>Could be either</span><span class="attrKey"><i class="attrSwatch sw-not"></i>Earlier funds</span></div><span class="statusLabel is-mid" id="fundVerdict"></span></div></div></div>'
+ }
+ return '<section class="fundsCard" id="fundsSection"><div class="between"><div><h3>Source of funds · attribution explorer'+infoTip('Starts at Unknown on purpose. Click a preset or drag the slider to test what-if opening cash at the sending intermediary using ledger.js integer-paise max-flow. Other path accounts are held at their minimum no-overdraft floor.')+'</h3><small>Exact bounds require verified opening balances (separate from the FIFO estimate above). Minimum no-overdraft floors below are not true balances.</small></div><div class="row">'+(edges?'<div class="modeSwitch" role="group" aria-label="Ledger scope"><button type="button" class="'+(fundState.scope==='trail'?'active':'')+'" onclick="setFundScope(\'trail\')">Selected trail</button><button type="button" class="'+(fundState.scope==='full'?'active':'')+'" onclick="setFundScope(\'full\')">Full ledger</button></div>':'')+(webMode?btn('Evidence lab','openLab()'):'')+btn('Multi-path solver','checkFunds()','primary')+'</div></div>'+explorer+'<div class="fundsFloors">'+chips+(accounts.length>6?'<span class="floorChip">+'+(accounts.length-6)+' more</span>':'')+'</div></section>'
 }
+function updateFundExplorer(){
+ const bar=$('attrBar');if(!bar)return
+ const {rows,edges}=fundEdges();if(!edges)return
+ const target=edges.at(-1),seed=edges[0],total=target.amount
+ const bal=Math.min(total,Math.max(0,fundState.bal))
+ const valEl=$('fundVal'),slider=$('fundSlider'),rangeEl=$('fundRange'),verdictEl=$('fundVerdict'),noteEl=$('fundScopeNote')
+ valEl.textContent=fundState.unknown?'Unknown':usd(bal)
+ slider.disabled=fundState.unknown
+ slider.value=String(bal)
+ $('fp0').classList.toggle('active',!fundState.unknown&&bal===0)
+ $('fpMid').classList.toggle('active',!fundState.unknown&&bal===Math.round(total/2))
+ $('fpFull').classList.toggle('active',!fundState.unknown&&bal===total)
+ $('fpUnk').classList.toggle('active',fundState.unknown)
+ if(fundState.unknown){
+  rangeEl.textContent='Withheld — balance unknown'
+  rangeEl.className='fundRangeText is-unknown'
+  bar.innerHTML='<div class="attrSeg attrUnknown">Select a what-if preset or request verified balance for '+esc(target.from)+'</div>'
+  verdictEl.className='statusLabel is-mid'
+  verdictEl.innerHTML='<i class="statusDot" aria-hidden="true"></i>Safeguard active · no guess made'
+  noteEl.textContent='Statement required'
+  return
+ }
+ const history=fundState.scope==='trail'?edges:rows
+ const floor=computeFloor(history,edges)
+ const accts=[...new Set(history.filter(r=>r.time<=target.time).flatMap(r=>[r.from,r.to]))]
+ const balances=Object.fromEntries(accts.map(a=>[a,(floor.get(a)||0)/100]))
+ balances[target.from]=((floor.get(target.from)||0)/100)+bal
+ const res=trace(history,edges,balances,true)
+ noteEl.textContent=fundState.scope==='trail'?'What-if · other accounts at pre-trail min':'What-if · other accounts at full-ledger min'
+ if(res.status!=='ok'){
+  rangeEl.textContent='Unknown'
+  rangeEl.className='fundRangeText is-unknown'
+  bar.innerHTML='<div class="attrSeg attrUnknown">'+esc(res.reason)+'</div>'
+  verdictEl.className='statusLabel is-mid'
+  verdictEl.innerHTML='<i class="statusDot" aria-hidden="true"></i>Solver halted · verify records'
+  return
+ }
+ const mustPct=total?Math.max(0,Math.min(100,(res.min/total)*100)):0
+ const maybePct=total?Math.max(0,Math.min(100-mustPct,((res.max-res.min)/total)*100)):0
+ const notPct=Math.max(0,100-mustPct-maybePct)
+ rangeEl.textContent=usd(res.min)+' – '+usd(res.max)
+ rangeEl.className='fundRangeText'
+ bar.innerHTML='<div class="attrSeg attrMust" style="width:'+mustPct.toFixed(2)+'%">'+(mustPct>=24?esc(usd(res.min)):'')+'</div><div class="attrSeg attrMaybe" style="width:'+maybePct.toFixed(2)+'%">'+(maybePct>=26?'± '+esc(usd(res.max-res.min)):'')+'</div><div class="attrSeg attrNot" style="width:'+notPct.toFixed(2)+'%"></div>'
+ if(res.min===res.max){
+  verdictEl.className='statusLabel is-high'
+  verdictEl.innerHTML='<i class="statusDot" aria-hidden="true"></i>Exact under what-if assumption'
+ }else if(res.min===0){
+  verdictEl.className='statusLabel is-low'
+  verdictEl.innerHTML='<i class="statusDot" aria-hidden="true"></i>Could be 100% earlier funds'
+ }else{
+  verdictEl.className='statusLabel is-mid'
+  verdictEl.innerHTML='<i class="statusDot" aria-hidden="true"></i>Partial range · confirm statement'
+ }
+}
+function onFundSlide(v){fundState.unknown=false;fundState.bal=v;updateFundExplorer()}
+function setFundPreset(v){fundState.unknown=false;fundState.bal=v;updateFundExplorer()}
+function setFundUnknown(){fundState.unknown=true;updateFundExplorer()}
+function setFundScope(s){fundState.scope=s;document.querySelectorAll('.modeSwitch button').forEach((b,i)=>b.classList.toggle('active',(i===0)===(s==='trail')));updateFundExplorer()}
 function caseTitle(c){
  const events=c.ids.map(i=>E[i]),n=new Set(events.flatMap(e=>e.slice(0,2))).size
  const times=events.map(e=>e[3]),v=events.reduce((s,e)=>s+Math.round(e[2]*100),0)/100
