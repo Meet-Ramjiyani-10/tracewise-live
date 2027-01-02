@@ -112,7 +112,7 @@ def test_case_and_label_independence():
 
 
 def test_exclusion_and_challenge_alerts():
-    raw = read_csv(Path('challenge.csv').read_bytes())
+    raw = read_csv(Path('samples/challenge.csv').read_bytes())
     d, errors = validate(raw, suggest(raw.columns))
     assert not errors
     base = run(d, 45, 3)
@@ -159,5 +159,5 @@ def test_pdf_control_chars_and_frozen_counts():
         },
     }])
     assert pdf.startswith(b'%PDF-')
-    m = json.loads(Path('metrics.json').read_text(encoding='utf-8'))['models']['Graph + behaviour']
+    m = json.loads(Path('models/metrics.json').read_text(encoding='utf-8'))['models']['Graph + behaviour']
     assert [m[k] for k in ('tp', 'fp', 'fn', 'tn')] == [59, 26, 13, 569]

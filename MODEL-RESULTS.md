@@ -35,7 +35,7 @@ The first validation winner failed the slow stress test (0/117). We rejected it.
 Use the project Python environment. To score a synthetic CSV without changing the application, choose a new output filename.
 
 ~~~sh
-python score_flow.py challenge.csv comparison.csv
+python score_flow.py samples/challenge.csv comparison.csv
 python -m pytest -q test_flow.py
 ~~~
 

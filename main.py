@@ -25,7 +25,7 @@ def activate(d, window, fan, title):
 
 
 def import_ledger():
-    st.download_button("Sample CSV", (P/"transfers.csv").read_bytes(), "transfers.csv", on_click="ignore")
+    st.download_button("Sample CSV", (P/"samples/transfers.csv").read_bytes(), "transfers.csv", on_click="ignore")
     f = st.file_uploader("Upload synthetic CSV", type="csv", max_upload_size=8, key=f"ledger-{s.epoch}")
     if not f:
         return
@@ -74,7 +74,7 @@ with st.sidebar:
     st.title("Investigation desk")
     st.caption("Synthetic INR only • Export notes before changing the ledger or scenario.")
     if st.button("Try the 8-transfer case", type="primary", use_container_width=True):
-        raw = read_csv((P / "challenge.csv").read_bytes())
+        raw = read_csv((P / "samples/challenge.csv").read_bytes())
         d, errors = validate(raw, suggest(raw.columns))
         if errors:
             st.error("Invalid built-in case")
@@ -92,7 +92,7 @@ with st.sidebar:
         with st.expander("Evaluate account labels"):
             st.caption("Separate CSV with account,label. Use 1 for planted risk and 0 for legitimate.")
             if s.title == "Practice case":
-                st.download_button("Practice labels", (P/"practice-labels.csv").read_bytes(),"practice-labels.csv", on_click="ignore")
+                st.download_button("Practice labels", (P/"samples/practice-labels.csv").read_bytes(),"practice-labels.csv", on_click="ignore")
                 st.caption("Illustrative labels for testing the workflow only.")
             truth = st.file_uploader("Account labels", type="csv", key=f"truth-{s.epoch}", max_upload_size=8)
             s.pop("truth", None)

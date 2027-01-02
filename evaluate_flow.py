@@ -40,7 +40,7 @@ def synthetic(models, paced=False):
         (x,y), = cohorts(seed, [(42,60)])
         out[str(seed)] = compare(x,y,models)
         if seed == 41:
-            saved = json.loads((OUT.parent/'casebook.json').read_text())
+            saved = json.loads((OUT.parent/'models/casebook.json').read_text())
             for name, p in predict(x,models).items():
                 if name == 'baseline':
                     np.testing.assert_allclose(p*100,[saved['accounts'][a]['score'] for a in x.index],atol=1e-5)

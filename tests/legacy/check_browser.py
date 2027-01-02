@@ -54,7 +54,7 @@ try:
   click(page,'Restore original')
   f=wait('Imported ledger')
   click(page,'Evaluate account labels')
-  page.locator('input[type=file]').first.set_input_files('practice-labels.csv')
+  page.locator('input[type=file]').first.set_input_files('samples/practice-labels.csv')
   page.get_by_text('Open Validation',exact=False).first.wait_for()
   f=wait('Imported ledger')
   click(f,'Validation')
@@ -67,7 +67,7 @@ try:
   assert report['matched']==7 and report['fn']==3 and report['tn']==4
   click(page,'Restore sample')
   wait('Held-out period')
-  page.locator('input[type=file]').last.set_input_files('challenge.csv')
+  page.locator('input[type=file]').last.set_input_files('samples/challenge.csv')
   click(page,'Run investigation')
   f=wait('Imported ledger')
   click(f,'001')

@@ -113,8 +113,8 @@ def health():
 
 @app.get("/api/summary")
 def api_summary():
-    met = json.loads((P / "metrics.json").read_text(encoding="utf-8"))
-    book = json.loads((P / "casebook.json").read_text(encoding="utf-8"))
+    met = json.loads((P / "models/metrics.json").read_text(encoding="utf-8"))
+    book = json.loads((P / "models/casebook.json").read_text(encoding="utf-8"))
     return dict(
         source="synthetic",
         accounts=len(book["accounts"]),
@@ -139,7 +139,7 @@ def desk():
 def sample(name: str):
     if name not in ("challenge.csv", "transfers.csv", "practice-labels.csv", "stress.csv", "stress-labels.csv"):
         raise HTTPException(404)
-    path = P / name
+    path = P / "samples" / name
     if not path.is_file():
         raise HTTPException(404, "Sample file is not bundled in this deployment.")
     return FileResponse(path, media_type="text/csv", filename=name)
@@ -208,7 +208,7 @@ def _cached_default_ledger() -> tuple[pd.DataFrame, int, int]:
         if key in _df_cache:
             _df_cache.move_to_end(key)
             return _df_cache[key]
-    book = json.loads((P / "casebook.json").read_text(encoding="utf-8"))
+    book = json.loads((P / "models/casebook.json").read_text(encoding="utf-8"))
     d = pd.DataFrame(book["events"], columns=FIELDS)
     d["tx"] = book["tx"]
     d = d.reset_index(drop=True)
@@ -257,14 +257,14 @@ def _score_subset(sub: pd.DataFrame, account: str, w: int, k: int, mode: str = "
         return dict(score=None, rows=len(sub), truncated=False, features=None)
     x, graph = analyse(sub[FIELDS], w, k)
     if mode == "compare":
-        model = load_model(P / "challenger.json")
+        model = load_model(P / "models/challenger.json")
         fnames = model.get_booster().feature_names
         score = float(model.predict_proba(x.loc[[account], fnames])[0, 1]) * 100
     elif mode == "nodev":
-        model = load_model(P / "nodev.json")
+        model = load_model(P / "models/nodev.json")
         score = float(model.predict_proba(x.loc[[account], NODEV_COLS])[0, 1]) * 100
     else:
-        model = load_model(P / "graph.json")
+        model = load_model(P / "models/graph.json")
         score = float(model.predict_proba(x.loc[[account], cols])[0, 1]) * 100
     return dict(score=score, rows=len(sub), truncated=graph["truncated"], features=graph["accounts"][account]["f"])
 

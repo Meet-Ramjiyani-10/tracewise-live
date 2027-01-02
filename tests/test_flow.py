@@ -24,7 +24,7 @@ def test_refund_and_reversed_order():
 
 
 def test_csv_keeps_leading_zeroes_and_ignores_labels(tmp_path):
-    path = Path(__file__).with_name('challenge.csv')
+    path = Path(__file__).resolve().parents[1] / 'samples/challenge.csv'
     import pandas as pd
     expected = compare_csv(path)
     assert '001' in expected.index

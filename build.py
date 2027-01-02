@@ -5,14 +5,19 @@ P = Path(__file__).resolve().parent
 
 
 def read(name):
-    return (P / name if (P / name).exists() else P / name.replace("/", "_")).read_text(encoding="utf-8-sig")
+    if name.startswith("eval/"):
+        path = P / name
+    else:
+        folder = "models" if name.endswith(".json") else "frontend"
+        path = P / folder / name
+    return path.read_text(encoding="utf-8-sig")
 
 
 def render(data=None, website=False):
     page = read("ui.html").replace("</style>", read("design.css") + read("theme.css") + "</style>")
     scripts = "\n".join(read(name) for name in ("fifo.js", "records.js", "web.js", "desk.js", "lab.js", "explore.js", "network.js", "ui.js"))
     page = page.replace("/*MORE*/", read("more.js")).replace("/*LEDGER*/", read("ledger.js")).replace("/*CODE*/", scripts)
-    multiseed = read("eval/multiseed.json") if (P / "eval/multiseed.json").exists() or (P / "eval_multiseed.json").exists() else "{}"
+    multiseed = read("eval/multiseed.json") if (P / "eval/multiseed.json").exists() else "{}"
     inject = (
         f"const stress={read('eval/stress.json')};"
         f"const diagnosis={read('eval/diagnosis.json')};"

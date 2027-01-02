@@ -66,10 +66,10 @@ def report(y, p):
 
 
 def main():
-    met = json.loads((ROOT / 'metrics.json').read_text(encoding='utf-8'))
-    full_m = xgb.XGBClassifier(); full_m.load_model(ROOT / 'graph.json')
+    met = json.loads((ROOT / 'models/metrics.json').read_text(encoding='utf-8'))
+    full_m = xgb.XGBClassifier(); full_m.load_model(ROOT / 'models/graph.json')
     full_cut = met['models']['Graph + behaviour']['threshold']
-    nodev_m = xgb.XGBClassifier(); nodev_m.load_model(ROOT / 'nodev.json')
+    nodev_m = xgb.XGBClassifier(); nodev_m.load_model(ROOT / 'models/nodev.json')
     nodev_cut = met['models']['Graph + behaviour (no device)']['threshold']
 
     groups = {}
@@ -85,7 +85,7 @@ def main():
     alt = fit(tr[CHALL_FEATURES], y_tr, mono=CHALL_MONO)
     alt_cut = best_f1_threshold(y_va, alt.predict_proba(va[CHALL_FEATURES])[:, 1])
     test, y_te = part(42, 60)
-    alt.save_model(ROOT / 'challenger.json')
+    alt.save_model(ROOT / 'models/challenger.json')
 
     # Verify legitimate control scores across all three models.
     ctrl_scores = {}
@@ -139,8 +139,8 @@ def main():
             rec_nodev.append(float(((nodev_m.predict_proba(x[NODEV_COLS])[:, 1] >= nodev_cut) & (yi == 1)).sum() / max(1, yi.sum())))
             rec_alt.append(float(((alt.predict_proba(x[CHALL_FEATURES])[:, 1] >= alt_cut) & (yi == 1)).sum() / max(1, yi.sum())))
             if seed == 723 and not slow and shared_dev:
-                data.to_csv(ROOT / 'stress.csv', index=False)
-                pd.DataFrame({'account': x.index, 'label': yi}).to_csv(ROOT / 'stress-labels.csv', index=False)
+                data.to_csv(ROOT / 'samples/stress.csv', index=False)
+                pd.DataFrame({'account': x.index, 'label': yi}).to_csv(ROOT / 'samples/stress-labels.csv', index=False)
         compare(cname, pd.concat(xs), np.array(ys), np.array(bs), dict(
             original=round(float(np.std(rec_full, ddof=1)), 4),
             no_device=round(float(np.std(rec_nodev, ddof=1)), 4),

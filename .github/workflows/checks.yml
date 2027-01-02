@@ -1,0 +1,29 @@
+name: Tracewise checks
+on:
+  push:
+    branches: [main, feat/merged-v2]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install CPU dependencies
+        run: |
+          sed -e '/^streamlit==/d' -e 's/^xgboost==/xgboost-cpu==/' requirements.txt > "$RUNNER_TEMP/ci.txt"
+          python -m pip install -r "$RUNNER_TEMP/ci.txt"
+      - run: python -m pytest -q
+      - run: npm test
+      - run: python build.py

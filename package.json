@@ -1,5 +1,10 @@
 {
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2"
+  },
+  "name": "tracewise",
+  "private": true,
+  "scripts": {
+    "test": "node tests/test-ledger.js && node tests/test-fifo.js"
   }
 }

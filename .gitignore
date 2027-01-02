@@ -2,6 +2,10 @@ __pycache__/
 .pytest_cache/
 .venv/
 *.png
+!docs/*.png
+comparison.csv
+.vercel/
+.coverage
 *.jpg
 Tracewise.html
 data/

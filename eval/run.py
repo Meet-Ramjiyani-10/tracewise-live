@@ -43,7 +43,7 @@ for name, predict in specs:
     s = score_dict(y[2], predict(test), cutoff)
     results[name] = {k: s[k] for k in ('threshold', 'tp', 'fp', 'fn', 'tn', 'precision', 'recall', 'far', 'f1', 'auc')}
 
-frozen = json.loads((ROOT / 'metrics.json').read_text(encoding='utf-8'))['models']
+frozen = json.loads((ROOT / 'models/metrics.json').read_text(encoding='utf-8'))['models']
 for name in frozen:
     for key in ('threshold', 'tp', 'fp', 'fn', 'tn', 'precision', 'recall', 'far', 'f1'):
         assert abs(frozen[name][key] - results[name][key]) < 1e-6, (name, key, results[name][key], frozen[name][key])

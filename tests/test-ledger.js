@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const trace = require('./ledger.js');
+const trace = require('../frontend/ledger.js');
 const make = pairs => pairs.map(([from,to,amount],i) =>
   ({id:'t'+i,from,to,amount,time:60000*(i+1)}));
 const loop=make([['A','B',10000],['B','C',9800],['C','D',9600],['D','A',9200]]);

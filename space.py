@@ -36,7 +36,7 @@ def quick(csv_text):
     ]
 
 
-default_csv = (HERE / "challenge.csv").read_text(encoding="utf-8") if (HERE / "challenge.csv").is_file() else ""
+default_csv = (HERE / "samples/challenge.csv").read_text(encoding="utf-8") if (HERE / "samples/challenge.csv").is_file() else ""
 with gr.Blocks() as quick_view:
     gr.Markdown("# Tracewise · Quick screening\nPaste synthetic INR transfers. Scores indicate review priority only. [Open full investigation desk](/)")
     csv_box = gr.Textbox(label="CSV", lines=9, value=default_csv)

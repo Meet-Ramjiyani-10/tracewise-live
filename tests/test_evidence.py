@@ -6,7 +6,7 @@ from server import EvidenceQuery, Import, P, app, evidence
 
 
 def test_case_replay_and_timeline():
-    book = json.loads((P / 'casebook.json').read_text(encoding='utf-8'))
+    book = json.loads((P / 'models/casebook.json').read_text(encoding='utf-8'))
     txs = [book['tx'][i] for i in book['accounts']['A2333']['path']]
     # Single transfer alone no longer triggers a false peak-amount shortcut!
     assert evidence(EvidenceQuery(account='A2333', action='before', tx=txs[0]))['score'] == pytest.approx(1.59, abs=0.05)
@@ -22,7 +22,7 @@ def test_case_replay_and_timeline():
 
 
 def test_labels_refused_and_no_history():
-    csv = (P / 'challenge.csv').read_text(encoding='utf-8')
+    csv = (P / 'samples/challenge.csv').read_text(encoding='utf-8')
     q = EvidenceQuery(account='001', action='before', tx='T0', ledger=Import(csv=csv))
     assert evidence(q)['score'] is None
     q.ledger.labels = 'account,label\n001,1'
@@ -52,13 +52,13 @@ def test_http_security_and_health():
 
 
 def test_demo_claims():
-    d = json.loads((P / 'casebook.json').read_text(encoding='utf-8'))
+    d = json.loads((P / 'models/casebook.json').read_text(encoding='utf-8'))
     for k, cid in d['controls'].items():
         assert not d['accounts'][cid]['alert'], f'Control {k} ({cid}) falsely alerted!'
     assert d['accounts']['A2342']['split']['n'] == 3
     assert d['accounts']['A2333']['f']['cycle'] == 4
     stress = json.loads((P / 'eval/stress.json').read_text(encoding='utf-8'))
-    hold = json.loads((P / 'metrics.json').read_text(encoding='utf-8'))['models']['Graph + behaviour']
+    hold = json.loads((P / 'models/metrics.json').read_text(encoding='utf-8'))['models']['Graph + behaviour']
     assert set(stress['groups']) == {i for i, p, y in hold['predictions'] if y}
     assert all(hold[k] == v for k, v in stress['results'][0]['original'].items())
     ms = json.loads((P / 'eval/multiseed.json').read_text(encoding='utf-8'))

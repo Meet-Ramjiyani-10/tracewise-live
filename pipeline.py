@@ -11,7 +11,7 @@ from sklearn.metrics import precision_recall_curve, average_precision_score, con
 from generate import generate
 
 ROOT = Path(__file__).resolve().parent
-ART = ROOT
+ART = ROOT / "models"
 
 cols = [
     'volume', 'peak', 'age', 'velocity', 'passThrough', 'dwell', 'deviation',
@@ -344,7 +344,7 @@ def build():
     t0 = time.perf_counter()
     ring_ids = {}
     df, labels = generate(seed=41, ring_ids=ring_ids)
-    df.to_csv(ROOT / 'transfers.csv', index=False)
+    df.to_csv(ROOT / 'samples/transfers.csv', index=False)
     labels.to_csv(ROOT / 'data/labels.csv', index=False)
     labels = labels.set_index('account')
 
