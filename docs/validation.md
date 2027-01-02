@@ -70,6 +70,10 @@ The full model reaches six more planted accounts at this budget. The advantage d
 
 Run `python -m pytest -q tests/test_release.py` from the repository root. The test scores the uploaded ledger before opening the label file. It also checks the fixed-budget results against the saved ranking for each model. These are retrospective synthetic measurements. No analyst time savings or fraud losses prevented were measured.
 
+**[45 vs 90 minutes and PaySim](experiments.md)**
+
+The wider window caught more delayed synthetic activity but added 38 false alerts on the demo with no extra detections. The default stays at 45 minutes. Both models missed all 271 proxy-positive senders in the first-day PaySim subset.
+
 ### Where it struggles
 
 - **Slower movement.** In the [stress tests](../eval/stress.json), the full model found 117 of 117 planted positives in the mixed-activity scenario but only 36 of 117 with 16–28 minutes between hops. Rapid-transfer features use a ten-minute window.

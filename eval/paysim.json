@@ -1,0 +1,99 @@
+{
+  "source": "https://www.kaggle.com/datasets/ealaxi/paysim1",
+  "sha256": "f7eef9ffad5cfa64a034143a5c9b30491d189420b273d5ad5723ca40b596613d",
+  "full_rows": 6362620,
+  "selected_rows": 251083,
+  "eligible": 251083,
+  "senders": 251070,
+  "positive_senders": 271,
+  "positive_transactions": 271,
+  "repeat_senders": 13,
+  "senders_also_receiving": 1,
+  "positive_senders_also_receiving": 0,
+  "results": {
+    "release": {
+      "cutoff": 0.35030198097229004,
+      "max_score": 0.01211041584610939,
+      "tp": 0,
+      "fp": 0,
+      "fn": 271,
+      "tn": 250799,
+      "precision": null,
+      "recall": 0.0,
+      "false_positive_rate": 0.0
+    },
+    "no_device": {
+      "cutoff": 0.36943209171295166,
+      "max_score": 0.015467909164726734,
+      "tp": 0,
+      "fp": 0,
+      "fn": 271,
+      "tn": 250799,
+      "precision": null,
+      "recall": 0.0,
+      "false_positive_rate": 0.0
+    }
+  },
+  "blocks": [
+    {
+      "start_step": 1,
+      "rows": 849,
+      "truncated": false
+    },
+    {
+      "start_step": 3,
+      "rows": 206,
+      "truncated": false
+    },
+    {
+      "start_step": 5,
+      "rows": 427,
+      "truncated": false
+    },
+    {
+      "start_step": 7,
+      "rows": 10021,
+      "truncated": false
+    },
+    {
+      "start_step": 9,
+      "rows": 31641,
+      "truncated": false
+    },
+    {
+      "start_step": 11,
+      "rows": 32140,
+      "truncated": false
+    },
+    {
+      "start_step": 13,
+      "rows": 36489,
+      "truncated": false
+    },
+    {
+      "start_step": 15,
+      "rows": 40728,
+      "truncated": false
+    },
+    {
+      "start_step": 17,
+      "rows": 43465,
+      "truncated": false
+    },
+    {
+      "start_step": 19,
+      "rows": 41311,
+      "truncated": false
+    },
+    {
+      "start_step": 21,
+      "rows": 11215,
+      "truncated": false
+    },
+    {
+      "start_step": 23,
+      "rows": 2591,
+      "truncated": false
+    }
+  ]
+}

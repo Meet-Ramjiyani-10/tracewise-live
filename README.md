@@ -52,6 +52,10 @@ At the 35.03 review cutoff on the [seed 41 test period](eval/metrics.json), 59 o
 | ---: | ---: | ---: | ---: |
 | 69.4% | 81.9% | 4.4% | 75.2% |
 
+**[45 vs 90 minutes and PaySim](docs/experiments.md)**
+
+The wider window caught more delayed synthetic activity but added 38 false alerts on the demo with no extra detections. The default stays at 45 minutes. Both models missed all 271 proxy-positive senders in the first-day PaySim subset.
+
 **Where it struggles.** Slower transfers are harder to detect. On [IBM HI-Small](eval/ibm_daily.json), a different synthetic simulator with sender-level proxy labels, the model detected only 1 of 140 proxy positives. The bundled results cannot establish performance on real banking data.
 
 [Ten-run comparison and limitations](docs/validation.md) · [Experimental model, evaluated separately](MODEL-RESULTS.md)
