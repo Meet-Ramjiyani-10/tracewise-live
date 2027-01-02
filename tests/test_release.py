@@ -30,3 +30,29 @@ def test_dashboard_and_sample_upload():
         assert len(data["accounts"]) == 7
         assert len(data["events"]) == 8
         assert data["accounts"]["001"]["alert"]
+
+
+def test_video_ledger_reproduces_holdout():
+    import csv
+    import json
+
+    ledger = (P / "samples/Tracewise-Demo-Ledger.csv").read_text(encoding="utf8")
+    with TestClient(app) as client:
+        data = client.post("/api/investigate", json={"csv": ledger}).json()
+    accounts = data["accounts"]
+    assert len(data["events"]) == 13325
+    assert len(accounts) == 667
+    with (P / "samples/Tracewise-Demo-Labels.csv").open(encoding="utf8") as f:
+        truth = {r["account"]: int(r["label"]) for r in csv.DictReader(f)}
+    assert accounts.keys() == truth.keys()
+    alerts = {k for k, v in accounts.items() if v["alert"]}
+    assert len(alerts) == 85
+    assert sum(truth.values()) == 72
+    assert sum(truth[k] for k in alerts) == 59
+    assert accounts["A2333"]["alert"] and not accounts["A2574"]["alert"]
+    models = json.loads((P / "models/metrics.json").read_text(encoding="utf8"))["models"]
+    for name, hits in [("Behaviour", 35), ("Graph + behaviour (no device)", 38),
+                       ("Graph + behaviour", 41)]:
+        ranked = sorted(models[name]["predictions"], key=lambda row: -row[1])
+        assert ranked[49][1] > ranked[50][1]
+        assert sum(truth[row[0]] for row in ranked[:50]) == hits

@@ -2,6 +2,25 @@
 
 [Live dashboard](https://tracewise-desk.vercel.app/) · [Project overview](../README.md)
 
+## Reproduce the video
+
+1. Download [Tracewise-Demo-Ledger.csv](../samples/Tracewise-Demo-Ledger.csv) and [Tracewise-Demo-Labels.csv](../samples/Tracewise-Demo-Labels.csv) using GitHub’s **Download raw file** button. The ledger reconstructs the recorded seed 41 test period from the saved casebook, preserving transfer IDs and row order. The labels come separately from the synthetic generator.
+2. Open **Import ledger**, choose the ledger, keep the 45-minute window, fan threshold of 3 and device signals enabled, then run the investigation. Expect 13,325 transfers, 667 accounts and 85 alerts. Search for A2333 and check its 86.04 score.
+3. Choose **Evaluate labels** and select the labels file. Expect 59 correct alerts, 26 false alerts, 13 missed positives and 569 correctly unflagged accounts. The false-positive rate is 26 out of 595 legitimate accounts. The fraction of alerts that were incorrect is 26 out of 85.
+4. Use **Restore sample** for the named legitimate controls and built-in model comparisons. The full training and evaluation ledger in `transfers.csv` covers a longer period and will produce different results.
+
+| Video position | Evidence to check |
+| --- | --- |
+| 0:14 | Import the held-out synthetic transfers. Labels stay out of scoring. |
+| 0:33 | Follow A2333 → A2334 → A2335 → A2336 → A2333. The observed payments are ₹10,000, ₹9,800, ₹9,600 and ₹9,200. |
+| 0:50 | Unknown opening balances limit what can be attributed to the original transfer. |
+| 1:07 | Replay the evidence and remove the final return. Check which other signals still justify review. |
+| 1:42 | A2342 receives ₹27,782 on T13074. It forwards ₹27,226.36 across T13075–T13077, or 98% of the credit. ₹26,392.90 converges at A2346. |
+| 2:06 | Payroll account A2574 pays 32 recipients and remains below the review cutoff. |
+| 2:22 | Compare the synthetic metrics with the [fixed-budget analysis](validation.md#fixed-review-budget). |
+| 2:38 | The analyst requests records and explains which evidence is missing. |
+| 2:54 | Inspect the exported case JSON and GraphML network. |
+
 ## Try your first investigation
 
 The [live dashboard](https://tracewise-desk.vercel.app/) opens directly in the review queue. No account or upload is required. Use the bundled synthetic ledger for the following walkthrough before switching datasets.

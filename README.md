@@ -1,14 +1,17 @@
 # Tracewise
 
-**[Open the investigation desk](https://tracewise-desk.vercel.app/) · [Follow a case](docs/round2.md) · [Run locally](#run-locally) · [Check the results](docs/validation.md)**
-
+**An investigation desk for tracing possible money-mule networks**
 INCURSION 2027 · FZ-2 MuleTrace India
 
-₹10,000 leaves an account. Eight minutes later, ₹9,200 comes back through three other accounts. **How much of it could be the same money?**
+**[Open the live desk](https://tracewise-desk.vercel.app/) · [Replay the video cases](docs/round2.md) · [Run locally](#run-locally) · [Inspect the tests](tests/test_release.py)**
 
-Tracewise helps investigators answer that question. It ranks accounts for review, reconstructs payment paths and shows how the assessment changes when an analyst removes a transfer or revises an opening balance.
+A bank analyst sees ₹10,000 leave A2333. Eight minutes and four transfers later, ₹9,200 returns. **Did the same money come back, or could another balance explain the payment?**
 
-> Use synthetic data only. An alert asks for human review. It cannot establish criminal intent or prove who owns the funds.
+Tracewise connects transfers, devices and beneficiaries so analysts can investigate that question. Replay the trail, remove the last payment and see which signals remain. If the ledger cannot establish the source of funds, record the missing evidence and request opening balances before escalating.
+
+**What changes in 50 reviews?** On the bundled synthetic test period, an analyst reviewing the 50 highest-ranked accounts would encounter **41 planted positives** with the full model and **35** with behaviour alone. That comparison counts accounts, not recovered money or unique networks. [Check the ranking](docs/validation.md#fixed-review-budget).
+
+> Synthetic data only. Alerts guide human review and cannot establish criminal intent.
 
 ![A2333 investigation showing the four payments, time gaps and supporting evidence](docs/investigation.png)
 
@@ -22,7 +25,9 @@ The [dashboard](https://tracewise-desk.vercel.app/) opens with 13,325 synthetic 
 | **A2342** | Follow the three outgoing branches to **A2346**. | Compare the ₹27,782 credit with the ₹26,392.90 that converges downstream. |
 | **A2574** | Open **Legitimate lookalikes** and select payroll. | Its score of 4.38 stays below the cutoff even though it pays 32 recipients. |
 
-For a smaller test, import the [eight-payment CSV](samples/challenge.csv). Open **001**, remove **T2** in the Evidence Lab and inspect the result. Use the [separate labels](samples/practice-labels.csv) only for evaluation.
+**Reproduce the recording.** Download the [demo ledger](samples/Tracewise-Demo-Ledger.csv) and [account labels](samples/Tracewise-Demo-Labels.csv) separately. Use **Import ledger** with the default settings, then **Evaluate labels**. [See the steps and expected results](docs/round2.md#reproduce-the-video).
+
+For a smaller test, import the [eight-payment CSV](samples/challenge.csv). Open **001**, remove **T2** in the Evidence Lab and inspect the result. Use the [separate labels](samples/practice-labels.csv) only for evaluation. This seven-account exercise intentionally illustrates ambiguity. Accounts 05 and 06 are labelled legitimate but both trigger alerts. Its metrics differ from the benchmark below.
 
 ## How it works
 
@@ -41,7 +46,7 @@ FastAPI validates the ledger. NetworkX finds communities and the path search fol
 
 ## How well does it work?
 
-On the [seed 41 test period](eval/metrics.json), 59 of 85 alerts matched planted positives. The detector missed 13 of 72 positives and flagged 26 of 595 legitimate accounts.
+At the 35.03 review cutoff on the [seed 41 test period](eval/metrics.json), 59 of 85 alerts matched planted positives. The detector missed 13 of 72 positives and flagged 26 of 595 legitimate accounts.
 
 | Precision | Recall | False-positive rate | F1 |
 | ---: | ---: | ---: | ---: |
@@ -80,7 +85,7 @@ npm test
 python build.py
 ```
 
-The last command generates an offline viewer in `Tracewise.html`. Live uploads and rescoring require the server.
+The [automated checks](https://github.com/Meet-Ramjiyani-10/tracewise-live/actions/workflows/checks.yml) include a full demo CSV import and a comparison of the top 50 rankings. The last command generates an offline viewer in `Tracewise.html`. Live uploads and rescoring require the server.
 
 ## Repository guide
 

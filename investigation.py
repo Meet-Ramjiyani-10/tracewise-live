@@ -46,7 +46,8 @@ def labels_for(raw, accounts):
 def challenge(d, baseline, tx):
     if tx not in baseline["tx"] or len(d) < 2:
         raise ValueError("Choose one existing transfer and leave at least one other transfer.")
-    after = run(d[d.tx != tx], baseline["window"], baseline["fan"])
+    after = run(d[d.tx != tx], baseline["window"], baseline["fan"],
+                use_device=baseline.get("device_mode") != "no_device")
     old = baseline["accounts"]
     new = after["accounts"]
     rows = []

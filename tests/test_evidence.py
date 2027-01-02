@@ -63,3 +63,16 @@ def test_demo_claims():
     assert all(hold[k] == v for k, v in stress['results'][0]['original'].items())
     ms = json.loads((P / 'eval/multiseed.json').read_text(encoding='utf-8'))
     assert len(ms['seeds']) == 10
+
+def test_no_device_counterfactual_preserves_model():
+    csv = (P / "samples/challenge.csv").read_text(encoding="utf8")
+    ledger = Import(csv=csv, use_device=False)
+    client = TestClient(app)
+    original = client.post("/api/investigate", json=ledger.model_dump()).json()
+    changed = client.post("/api/investigate", json={**ledger.model_dump(), "exclude": "T2"}).json()
+    assert changed["device_mode"] == original["device_mode"] == "no_device"
+    assert changed["threshold"] == original["threshold"]
+    omitted = evidence(EvidenceQuery(account="001", ledger=ledger, action="omit", tx="T2"))
+    assert omitted["score"] == pytest.approx(changed["accounts"]["001"]["score"])
+    replay = evidence(EvidenceQuery(account="001", ledger=ledger, action="timeline", tx_ids=["T7"]))
+    assert replay["snapshots"][-1]["score"] == pytest.approx(original["accounts"]["001"]["score"])

@@ -137,7 +137,8 @@ def desk():
 
 @app.get("/sample/{name}")
 def sample(name: str):
-    if name not in ("challenge.csv", "transfers.csv", "practice-labels.csv", "stress.csv", "stress-labels.csv"):
+    if name not in ("Tracewise-Demo-Ledger.csv", "Tracewise-Demo-Labels.csv",
+                    "challenge.csv", "transfers.csv", "practice-labels.csv", "stress.csv", "stress-labels.csv"):
         raise HTTPException(404)
     path = P / "samples" / name
     if not path.is_file():
@@ -275,6 +276,7 @@ def evidence(q: EvidenceQuery):
         raise HTTPException(429, "Two investigations are running. Please retry.")
     try:
         d, w, k = evidence_frame(q.ledger)
+        mode = "nodev" if q.ledger is not None and not q.ledger.use_device else "full"
         if q.action == "timeline":
             tx_ids = q.tx_ids or []
             if not tx_ids:
@@ -287,7 +289,7 @@ def evidence(q: EvidenceQuery):
             snapshots = []
             first_idx = tx_pos[tx_ids[0]]
             before_sub = d.iloc[:first_idx]
-            before_res = _score_subset(before_sub, q.account, w, k)
+            before_res = _score_subset(before_sub, q.account, w, k, mode=mode)
             snapshots.append(dict(label="Before trail", tx=tx_ids[0], minute=int(d.iloc[first_idx]["minute"]), **before_res))
             seen_pos = set()
             for tid in tx_ids:
@@ -296,7 +298,7 @@ def evidence(q: EvidenceQuery):
                     continue
                 seen_pos.add(pos)
                 sub = d.iloc[: pos + 1]
-                res = _score_subset(sub, q.account, w, k)
+                res = _score_subset(sub, q.account, w, k, mode=mode)
                 snapshots.append(dict(label=tid, tx=tid, minute=int(d.iloc[pos]["minute"]), **res))
             return dict(snapshots=snapshots, rows=len(d))
 
@@ -316,7 +318,8 @@ def evidence(q: EvidenceQuery):
         elif q.action == "window":
             w = q.minutes
 
-        mode = "compare" if q.action == "compare" else ("nodev" if q.action == "nodev" else "full")
+        if q.action in ("compare", "nodev"):
+            mode = q.action
         return _score_subset(d, q.account, w, k, mode=mode)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e

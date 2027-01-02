@@ -54,6 +54,22 @@ The dashboard opens on **seed 41**, one repeatable run with 667 held-out account
 
 On the [seed 41 holdout](../eval/metrics.json), the full model flagged 85 accounts. Of those, 59 were planted positives and 26 were legitimate. It missed 13 planted positives. The four legitimate examples above are regression checks. Payroll and family examples informed development, so they cannot serve as independent validation.
 
+### Fixed review budget
+
+If an analyst opens exactly 50 accounts, how often does a planted account appear? Sort all 667 held-out accounts by descending score for each model. Take the first 50 even when the threshold would suggest a different queue size. Join the synthetic labels only after ranking. No scores tie across the 50th position.
+
+| Model | Planted positives | Legitimate accounts | Precision at 50 | Recall at 50 |
+| --- | ---: | ---: | ---: | ---: |
+| Behaviour | 35 | 15 | 70% | 48.6% |
+| Graph and behaviour without device features | 38 | 12 | 76% | 52.8% |
+| Graph and behaviour with device features | 41 | 9 | 82% | 56.9% |
+
+The full model reaches six more planted accounts at this budget. The advantage depends on the budget. At ten reviews both behaviour alone and the full model find ten positives. At their own validation cutoffs the full model flags 26 legitimate accounts versus five for behaviour alone. Extra recall therefore comes with additional review work when using those cutoffs.
+
+[Saved scores](../models/metrics.json) · [Independent label file](../samples/Tracewise-Demo-Labels.csv) · [Verification code](../tests/test_release.py)
+
+Run `python -m pytest -q tests/test_release.py` from the repository root. The test scores the uploaded ledger before opening the label file. It also checks the fixed-budget results against the saved ranking for each model. These are retrospective synthetic measurements. No analyst time savings or fraud losses prevented were measured.
+
 ### Where it struggles
 
 - **Slower movement.** In the [stress tests](../eval/stress.json), the full model found 117 of 117 planted positives in the mixed-activity scenario but only 36 of 117 with 16–28 minutes between hops. Rapid-transfer features use a ten-minute window.

@@ -5,7 +5,7 @@ All routes run on the FastAPI app (`server.py`). Security headers (`X-Content-Ty
 - `GET /api/health` — Returns `{ok, dbConfigured, maxBytes, maxRows}`.
 - `GET /api/summary` — Synthetic benchmark summary (accounts, transfers, alert count, cutoff, seed).
 - `GET /api/metrics` — Current `eval/metrics.json` ablation table.
-- `GET /sample/{name}` — Allowlisted synthetic CSV fixtures (`challenge.csv`, `transfers.csv`, `practice-labels.csv`, `stress.csv`, `stress-labels.csv`).
+- `GET /sample/{name}` — Allowlisted synthetic CSV fixtures (`Tracewise-Demo-Ledger.csv`, `Tracewise-Demo-Labels.csv`, `challenge.csv`, `transfers.csv`, `practice-labels.csv`, `stress.csv`, `stress-labels.csv`).
 - `POST /api/inspect` — Preview uploaded CSV headers, row count, and suggested column mapping.
 - `POST /api/investigate` — Validate, reject label columns, score ledger (`use_device=true|false`), compute optional `exclude` what-if and optional post-scoring `labels` evaluation.
 - `POST /api/evidence` — Counterfactual & retrospective checks (`timeline`, `nodev`, `devices`, `compare`, `omit`, `before`, `through`, `window`). Refuses labels.
