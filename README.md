@@ -1,5 +1,10 @@
 # Tracewise
 
+**[Open the live dashboard](https://tracewise-desk.vercel.app/) · [Round 2 source code and setup](https://github.com/Meet-Ramjiyani-10/tracewise-live/tree/feat/merged-v2#run-locally)**
+
+> **INCURSION 2027 · FZ-2 MuleTrace India**
+> The deployed prototype uses [feat/merged-v2](https://github.com/Meet-Ramjiyani-10/tracewise-live/tree/feat/merged-v2). Start with [the investigation walkthrough](https://github.com/Meet-Ramjiyani-10/tracewise-live/tree/feat/merged-v2#try-your-first-investigation) to replay A2333, follow a split and check a legitimate payroll account. The instructions and results below cover the separate model experiment on this branch.
+
 **Model experiment** · [Results and reproduction steps](MODEL-RESULTS.md). This branch includes a separate command-line challenger. The desk still uses the release model. Run `python score_flow.py challenge.csv comparison.csv` after setup to compare both models on the same payments.
 
 *An investigation desk for potential money-mule networks and layered payments.*
@@ -12,7 +17,7 @@ Imagine an account sends ₹100. Two minutes later, ₹94 comes back through two
 
 Tracewise separates three questions. **What happened?** Follow the payments. **Why did the model flag it?** Inspect the signals. **What can we conclude?** Change an assumption and see what still holds.
 
-[Open the hosted demo](https://meetppatel-tracewise-investigator.hf.space/desk) · [Run locally](#run-locally) · [Inspect the sample ledger](challenge.csv) · [Review the results](#how-well-does-it-work)
+[Run locally](#run-locally) · [Inspect the sample ledger](challenge.csv) · [Review the results](#how-well-does-it-work)
 
 > **Research prototype for synthetic INR data only.** Never upload real bank records or personal information. A score prioritises human review. It cannot establish intent, identify a confirmed mule or trigger an account freeze.
 
