@@ -1,11 +1,8 @@
 # Tracewise
 
-**[Open the live dashboard](https://tracewise-desk.vercel.app/) · [Round 2 source code and setup](https://github.com/Meet-Ramjiyani-10/tracewise-live/tree/feat/merged-v2#run-locally)**
+**[Open the live dashboard](https://tracewise-desk.vercel.app/) · [Run locally](#run-locally) · [Benchmark results](#how-well-does-it-work)**
 
-> **INCURSION 2027 · FZ-2 MuleTrace India**
-> The deployed prototype uses [feat/merged-v2](https://github.com/Meet-Ramjiyani-10/tracewise-live/tree/feat/merged-v2). Start with [the investigation walkthrough](https://github.com/Meet-Ramjiyani-10/tracewise-live/tree/feat/merged-v2#try-your-first-investigation) to replay A2333, follow a split and check a legitimate payroll account. The instructions and results below cover the separate model experiment on this branch.
-
-**Model experiment** · [Results and reproduction steps](MODEL-RESULTS.md). This branch includes a separate command-line challenger. The desk still uses the release model. Run `python score_flow.py challenge.csv comparison.csv` after setup to compare both models on the same payments.
+INCURSION 2027 · FZ-2 MuleTrace India · [Round 2 source code](https://github.com/Meet-Ramjiyani-10/tracewise-live/tree/feat/merged-v2) · [Investigation walkthrough](#try-your-first-investigation)
 
 *An investigation desk for potential money-mule networks and layered payments.*
 
@@ -17,7 +14,7 @@ Imagine an account sends ₹100. Two minutes later, ₹94 comes back through two
 
 Tracewise separates three questions. **What happened?** Follow the payments. **Why did the model flag it?** Inspect the signals. **What can we conclude?** Change an assumption and see what still holds.
 
-[Run locally](#run-locally) · [Inspect the sample ledger](challenge.csv) · [Review the results](#how-well-does-it-work)
+[Inspect the eight-payment sample ledger](challenge.csv)
 
 > **Research prototype for synthetic INR data only.** Never upload real bank records or personal information. A score prioritises human review. It cannot establish intent, identify a confirmed mule or trigger an account freeze.
 
@@ -27,7 +24,18 @@ Tracewise separates three questions. **What happened?** Follow the payments. **W
 
 ## Try your first investigation
 
-**Start in the browser.** The desk opens with a larger synthetic benchmark. No upload is required. For the exact interface shown here, [run this branch locally](#run-locally).
+The [live dashboard](https://tracewise-desk.vercel.app/) opens directly in the review queue. No account or upload is required. Use the bundled synthetic ledger for the following walkthrough before switching datasets.
+
+| Step | What to open | What to verify |
+|---|---|---|
+| 1. Inspect an alert | Search **A2333** and open **Money Trail** | Replay the four payments. ₹9,200 returns in eight minutes. Inspect the reasons for review and possible innocent explanations. |
+| 2. Follow a split | Open **A2342** in the network view | Follow three outgoing branches to **A2346**. Check the timestamps and amounts against the transfers. |
+| 3. Check a legitimate account | Open **Legitimate lookalikes → A2574** | This synthetic payroll account scores 4.38, below the 35.03 cutoff, despite paying multiple recipients. |
+| 4. Check the detector | Review the [held-out results](eval/metrics.json) | On seed 41, 59 of 85 alerts were correct (69.4% precision). The model found 59 of 72 planted positives (81.9% recall) and flagged 26 of 595 legitimate accounts (4.4% false-alert rate). |
+
+The team generated this dataset with [generate.py](generate.py). These figures describe one synthetic test period. See [the benchmark comparison](#how-well-does-it-work) for variation across runs and transfer to another dataset.
+
+### Try a smaller ledger
 
 Select **Try a case** to load eight payments across seven accounts. Open account **001** and follow the first three rows of [challenge.csv](challenge.csv).
 
@@ -79,10 +87,10 @@ The funding solver asks a different question. Given complete records, known open
 
 ## Run locally
 
-Use **Python 3.13**. The repository includes trained models and a sample casebook. You can explore them without training a model, configuring a database or obtaining an API key. The hosted version may differ from this branch.
+Use **Python 3.13**. The repository includes trained models and a sample casebook. You can explore them without training a model, configuring a database or obtaining an API key. The hosted build uses application revision [6ddf863](https://github.com/Meet-Ramjiyani-10/tracewise-live/commit/6ddf863) from `feat/merged-v2`. Vercel serves the dashboard, Hugging Face Spaces runs the FastAPI backend and Neon PostgreSQL stores case revisions. The first API request after inactivity may take longer. Saved cases are scoped to the current browser workspace.
 
 ~~~powershell
-git clone --branch codex/model-performance https://github.com/Meet-Ramjiyani-10/tracewise-live.git
+git clone --branch feat/merged-v2 https://github.com/Meet-Ramjiyani-10/tracewise-live.git
 cd tracewise-live
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
@@ -158,6 +166,8 @@ The default path search explores up to six hops and uses a 45-minute window. A b
 
 ## How well does it work?
 
+**Optional model experiment** · The live dashboard uses the release model. After setup, run `python score_flow.py challenge.csv comparison.csv` to compare it with the experimental classifier on the same payments. See [results and reproduction steps](MODEL-RESULTS.md).
+
 Across ten synthetic runs, adding graph and device information raised average recall from **49.3% to 69.7%**. It also raised the false-alert rate from **0.8% to 1.8%**. Analysts would catch more planted cases and review more legitimate accounts. Performance dropped sharply on a separate simulator.
 
 **Precision** measures how many alerts match planted positives. **Recall** measures how many planted positives were found. **False-alert rate** measures the share of legitimate accounts flagged. F1 balances precision and recall. PR-AUC summarises the precision–recall curve across thresholds.
@@ -220,4 +230,3 @@ python eval/stress.py
 python eval/multiseed.py
 python build.py
 ~~~
-
